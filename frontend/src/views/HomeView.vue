@@ -11,11 +11,6 @@ interface HomeContest {
   intro: string
   teamPrize: string
   storePrize: string
-  entries: {
-    store: { id: number }
-    manager: string
-    upsellRate: string | number
-  }[]
 }
 
 interface HomeCampaign {

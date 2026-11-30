@@ -13,11 +13,10 @@ interface ApiContest {
   teamPrize: string
   storePrize: string
   entries: {
+    id: string
     store: { id: number }
     manager: string
-    upsellRate: string | number
     qualifyingOrders: number
-    trend: 'up' | 'down' | 'same'
   }[]
 }
 
@@ -49,15 +48,18 @@ const status = computed(() => {
 })
 
 const leaderboard = computed(() =>
-  contest.value?.entries.map((entry) => ({
-    storeId: entry.store.id,
-    manager: entry.manager,
-    upsellRate: Number(entry.upsellRate),
-    qualifyingOrders: entry.qualifyingOrders,
-    trend: entry.trend,
-  })) ?? [],
+  contest.value?.entries
+    .map((entry) => ({
+      id: entry.id,
+      storeId: entry.store.id,
+      manager: entry.manager,
+      qualifyingOrders: entry.qualifyingOrders,
+    }))
+    .sort((a, b) => b.qualifyingOrders - a.qualifyingOrders) ?? [],
 )
-const maxRate = computed(() => Math.max(1, ...leaderboard.value.map((e) => e.upsellRate)))
+const maxOrders = computed(() =>
+  Math.max(1, ...leaderboard.value.map((entry) => entry.qualifyingOrders)),
+)
 
 const medal = (i: number) =>
   ['bg-gold-400 text-white', 'bg-slate-300 text-slate-700', 'bg-amber-700 text-white'][i] ??
@@ -118,7 +120,7 @@ const fmtDate = (iso: string) =>
   <section v-if="contest" class="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
     <div class="flex items-end justify-between">
       <h2 class="font-display text-2xl font-extrabold text-slate-900">Leaderboard</h2>
-      <p class="text-xs font-medium text-slate-400">Updated hourly · % of orders with {{ contest.product }}</p>
+      <p class="text-xs font-medium text-slate-400">Ranked by total orders submitted</p>
     </div>
 
     <div
@@ -127,7 +129,7 @@ const fmtDate = (iso: string) =>
     >
       <div
         v-for="(entry, i) in leaderboard"
-        :key="entry.storeId"
+        :key="entry.id"
         :class="[
           'flex items-center gap-4 px-5 py-4 sm:px-7',
           i !== leaderboard.length - 1 && 'border-b border-slate-100',
@@ -156,35 +158,12 @@ const fmtDate = (iso: string) =>
           <div class="mt-1.5 h-2 max-w-md overflow-hidden rounded-full bg-slate-100">
             <div
               :class="['h-full rounded-full', i === 0 ? 'bg-gold-500' : 'bg-brand-600']"
-              :style="{ width: `${(entry.upsellRate / maxRate) * 100}%` }"
+              :style="{ width: `${(entry.qualifyingOrders / maxOrders) * 100}%` }"
             />
           </div>
         </div>
         <div class="text-right">
-          <p class="font-display text-lg font-extrabold text-slate-900">{{ entry.upsellRate }}%</p>
-          <p class="flex items-center justify-end gap-1 text-[11px] font-medium text-slate-400">
-            <svg
-              v-if="entry.trend === 'up'"
-              class="h-3 w-3 text-emerald-500"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-            >
-              <path d="M12 19V5m-6 6 6-6 6 6" />
-            </svg>
-            <svg
-              v-else-if="entry.trend === 'down'"
-              class="h-3 w-3 text-accent-500"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-            >
-              <path d="M12 5v14m6-6-6 6-6-6" />
-            </svg>
+          <p class="font-display text-lg font-extrabold text-slate-900">
             {{ entry.qualifyingOrders }} orders
           </p>
         </div>
@@ -202,13 +181,13 @@ const fmtDate = (iso: string) =>
       <div class="rounded-2xl border border-slate-200 bg-white p-6">
         <p class="font-display font-bold text-slate-900">How it counts</p>
         <p class="mt-2 text-sm leading-relaxed text-slate-600">
-          Every {{ contest.product }} sold counts toward your store's attach rate — tracked automatically at the till.
+          Each team member's submitted order total determines their leaderboard position.
         </p>
       </div>
       <div class="rounded-2xl border border-slate-200 bg-white p-6">
-        <p class="font-display font-bold text-slate-900">Minimum to qualify</p>
+        <p class="font-display font-bold text-slate-900">Entry details</p>
         <p class="mt-2 text-sm leading-relaxed text-slate-600">
-          Qualifying requirements are set for each contest event. Follow the current tracker and event rules announced for this contest.
+          Admins enter the store number, team member name, and total orders for each entry.
         </p>
       </div>
       <div class="rounded-2xl border border-slate-200 bg-white p-6">

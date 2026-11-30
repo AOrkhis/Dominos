@@ -6,7 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import { Contest } from './contest.entity.js';
-import { ContestEntry, ContestTrend } from './contest-entry.entity.js';
+import { ContestEntry } from './contest-entry.entity.js';
 import { Store } from '../stores/store.entity.js';
 
 export interface ContestBody {
@@ -25,12 +25,8 @@ export interface ContestBody {
 export interface EntryBody {
   storeId?: number;
   manager?: string;
-  upsellRate?: number;
   qualifyingOrders?: number;
-  trend?: string;
 }
-
-const TRENDS = Object.values(ContestTrend);
 
 @Injectable()
 export class ContestsService {
@@ -62,7 +58,7 @@ export class ContestsService {
     contest.entries = await this.entries.find({
       where: { contestId: contest.id },
       relations: { store: true },
-      order: { upsellRate: 'DESC' },
+      order: { qualifyingOrders: 'DESC', manager: 'ASC' },
     });
     return contest;
   }
@@ -190,17 +186,31 @@ export class ContestsService {
 
   private checkEntry(body: EntryBody, partial = false) {
     if (!partial || body.storeId !== undefined) {
-      if (!body.storeId) throw new BadRequestException('storeId is required');
+      if (!Number.isInteger(body.storeId) || !body.storeId || body.storeId < 1)
+        throw new BadRequestException('storeId must be a positive integer');
     }
     if (!partial || body.manager !== undefined) {
-      if (!body.manager?.trim()) throw new BadRequestException('manager is required');
+      if (typeof body.manager !== 'string' || !body.manager.trim())
+        throw new BadRequestException('manager is required');
     }
-    if (body.trend !== undefined && !TRENDS.includes(body.trend as ContestTrend))
-      throw new BadRequestException(`trend must be one of: ${TRENDS.join(', ')}`);
+    if (
+      (!partial || body.qualifyingOrders !== undefined) &&
+      (!Number.isInteger(body.qualifyingOrders) || body.qualifyingOrders! < 0)
+    )
+      throw new BadRequestException('qualifyingOrders must be a non-negative integer');
+  }
+
+  private async validateEntryStore(storeId: number | undefined) {
+    if (
+      storeId !== undefined &&
+      !(await this.stores.exists({ where: { id: storeId } }))
+    )
+      throw new BadRequestException(`Store ${storeId} does not exist`);
   }
 
   async addEntry(body: EntryBody): Promise<Contest> {
     this.checkEntry(body);
+    await this.validateEntryStore(body.storeId);
     const contest = await this.getManaged();
     if (!contest) throw new NotFoundException('No contest to add an entry to');
     await this.entries.save(
@@ -208,9 +218,7 @@ export class ContestsService {
         contestId: contest.id,
         storeId: body.storeId!,
         manager: body.manager!.trim(),
-        upsellRate: body.upsellRate ?? 0,
-        qualifyingOrders: body.qualifyingOrders ?? 0,
-        trend: (body.trend as ContestTrend) ?? ContestTrend.SAME,
+        qualifyingOrders: body.qualifyingOrders!,
       }),
     );
     const updated = await this.getManaged();
@@ -222,11 +230,11 @@ export class ContestsService {
     const entry = await this.entries.findOne({ where: { id } });
     if (!entry) throw new NotFoundException(`Entry ${id} not found`);
     this.checkEntry(body, true);
+    await this.validateEntryStore(body.storeId);
+    if (body.storeId !== undefined) entry.storeId = body.storeId;
     if (body.manager !== undefined) entry.manager = body.manager.trim();
-    if (body.upsellRate !== undefined) entry.upsellRate = body.upsellRate;
     if (body.qualifyingOrders !== undefined)
       entry.qualifyingOrders = body.qualifyingOrders;
-    if (body.trend !== undefined) entry.trend = body.trend as ContestTrend;
     await this.entries.save(entry);
     const updated = await this.getManaged();
     if (!updated) throw new NotFoundException('Contest not found');

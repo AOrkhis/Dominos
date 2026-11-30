@@ -31,8 +31,7 @@ interface ApiMaterial {
 }
 interface ApiEntry {
   id: string; store: ApiStore; manager: string
-  upsellRate: string | number; qualifyingOrders: number
-  trend: 'up' | 'down' | 'same'
+  qualifyingOrders: number
 }
 interface ApiContest {
   id: string; title: string; product: string
@@ -668,15 +667,14 @@ function confirmRemoveContest(id: string) {
 
 const entryForm = reactive({
   id: '', storeId: '' as number | '', manager: '',
-  upsellRate: '' as number | '', qualifyingOrders: '' as number | '',
-  trend: 'same' as 'up' | 'down' | 'same',
+  qualifyingOrders: '' as number | '',
 })
 const showEntryForm = ref(false)
 
 function editEntry(e: ApiEntry) {
   Object.assign(entryForm, {
     id: e.id, storeId: e.store.id, manager: e.manager,
-    upsellRate: Number(e.upsellRate), qualifyingOrders: e.qualifyingOrders, trend: e.trend,
+    qualifyingOrders: e.qualifyingOrders,
   })
   showEntryForm.value = true
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -686,10 +684,9 @@ async function saveEntry() {
   try {
     if (entryForm.id) {
       const updated = await apiPatch<ApiContest>(`/contest/entries/${entryForm.id}`, {
+        storeId: Number(entryForm.storeId),
         manager: entryForm.manager,
-        upsellRate: Number(entryForm.upsellRate),
         qualifyingOrders: Number(entryForm.qualifyingOrders),
-        trend: entryForm.trend,
       })
       saveContestInList(updated)
       flash('Entry updated')
@@ -697,14 +694,12 @@ async function saveEntry() {
       const updated = await apiPost<ApiContest>('/contest/entries', {
         storeId: Number(entryForm.storeId),
         manager: entryForm.manager,
-        upsellRate: Number(entryForm.upsellRate),
         qualifyingOrders: Number(entryForm.qualifyingOrders),
-        trend: entryForm.trend,
       })
       saveContestInList(updated)
       flash('Entry added')
     }
-    Object.assign(entryForm, { id: '', storeId: '', manager: '', upsellRate: '', qualifyingOrders: '', trend: 'same' })
+    Object.assign(entryForm, { id: '', storeId: '', manager: '', qualifyingOrders: '' })
     showEntryForm.value = false
   } catch (e) {
     fail(e)
@@ -1311,7 +1306,7 @@ const confirmBtn = (key: string) =>
             <p class="text-sm text-slate-500">
               {{ fmtRange(contest.startDate, contest.endDate) }} ·
               {{ contest.isActive ? 'Current event' : 'Past event' }} ·
-              {{ contest.entries.length }} stores on the board
+              {{ contest.entries.length }} entries on the board
             </p>
           </template>
           <template v-else>
@@ -1396,25 +1391,32 @@ const confirmBtn = (key: string) =>
         <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-6">
           {{ entryForm.id ? 'Edit leaderboard entry' : 'New leaderboard entry' }}
         </h3>
-        <select v-model="entryForm.storeId" :class="[input, 'sm:col-span-2']" :disabled="!!entryForm.id" required>
-          <option value="" disabled>Store</option>
-          <option v-for="s in stores" :key="s.id" :value="s.id">{{ s.id }} — {{ s.name }}</option>
-        </select>
-        <input v-model="entryForm.manager" :class="input" placeholder="Manager" required />
-        <input v-model.number="entryForm.upsellRate" :class="input" type="number" step="0.1" min="0" placeholder="Attach %" required />
-        <input v-model.number="entryForm.qualifyingOrders" :class="input" type="number" min="0" placeholder="Orders" required />
-        <select v-model="entryForm.trend" :class="input">
-          <option value="up">↑ up</option>
-          <option value="down">↓ down</option>
-          <option value="same">– same</option>
-        </select>
+        <input
+          v-model.number="entryForm.storeId"
+          :class="input"
+          type="number"
+          min="1"
+          step="1"
+          placeholder="Store number"
+          required
+        />
+        <input v-model="entryForm.manager" :class="input" placeholder="Team member name" required />
+        <input
+          v-model.number="entryForm.qualifyingOrders"
+          :class="input"
+          type="number"
+          min="0"
+          step="1"
+          placeholder="Total orders"
+          required
+        />
         <div class="flex gap-3 sm:col-span-6">
           <button :class="btn" type="submit">{{ entryForm.id ? 'Save' : 'Add entry' }}</button>
           <button
             v-if="entryForm.id"
             type="button"
             :class="ghostBtn"
-            @click="Object.assign(entryForm, { id: '', storeId: '', manager: '', upsellRate: '', qualifyingOrders: '', trend: 'same' }); showEntryForm = false"
+            @click="Object.assign(entryForm, { id: '', storeId: '', manager: '', qualifyingOrders: '' }); showEntryForm = false"
           >
             Cancel
           </button>
@@ -1439,8 +1441,7 @@ const confirmBtn = (key: string) =>
             <p class="font-semibold text-slate-900">Store {{ e.store.id }} — {{ e.store.name }}</p>
             <p class="text-xs text-slate-500">{{ e.manager }}</p>
           </div>
-          <p class="font-display text-lg font-extrabold text-slate-900">{{ Number(e.upsellRate) }}%</p>
-          <p class="w-28 text-xs text-slate-500">{{ e.qualifyingOrders }} orders · {{ e.trend }}</p>
+          <p class="font-display text-lg font-extrabold text-slate-900">{{ e.qualifyingOrders }} orders</p>
           <button v-if="contest.isActive" :class="ghostBtn + ' !px-3 !py-1.5 text-xs'" @click="editEntry(e)">Edit</button>
           <button
             v-if="contest.isActive"
