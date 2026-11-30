@@ -207,6 +207,7 @@ const editStore = reactive({ name: '', region: '' })
 const editingStoreId = ref<number | null>(null)
 const storeBusy = ref(false)
 const showAddStore = ref(false)
+const storeSearch = ref('')
 
 const filteredUsers = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -325,6 +326,16 @@ const assignable = (u: ApiUser) =>
   stores.value.filter((s) => !u.assignments.some((a) => a.store.id === s.id))
 
 const sortedStores = computed(() => [...stores.value].sort((a, b) => a.id - b.id))
+const filteredStores = computed(() => {
+  const query = storeSearch.value.trim().toLowerCase()
+  return sortedStores.value.filter(
+    (store) =>
+      !query ||
+      String(store.id).includes(query) ||
+      store.name.toLowerCase().includes(query) ||
+      store.region.toLowerCase().includes(query),
+  )
+})
 
 async function createStore() {
   if (newStore.id === '') return
@@ -383,6 +394,8 @@ async function saveStore(target: ApiStore) {
 
 // ---------- requests ----------
 const reqFilter = ref<'all' | 'new' | 'in_progress' | 'done'>('all')
+const requestSearch = ref('')
+const requestStoreFilter = ref('all')
 const reqCounts = computed(() => ({
   all: requests.value.length,
   new: requests.value.filter((r) => r.status === 'new').length,
@@ -390,9 +403,21 @@ const reqCounts = computed(() => ({
   done: requests.value.filter((r) => r.status === 'done').length,
 }))
 const filteredRequests = computed(() =>
-  reqFilter.value === 'all'
-    ? requests.value
-    : requests.value.filter((r) => r.status === reqFilter.value),
+  requests.value.filter((request) => {
+    const query = requestSearch.value.trim().toLowerCase()
+    const matchesStatus = reqFilter.value === 'all' || request.status === reqFilter.value
+    const matchesStore =
+      requestStoreFilter.value === 'all' ||
+      String(request.store.id) === requestStoreFilter.value
+    const matchesQuery =
+      !query ||
+      String(request.store.id).includes(query) ||
+      request.store.name.toLowerCase().includes(query) ||
+      (request.contact ?? '').toLowerCase().includes(query) ||
+      request.items.some((item) => item.toLowerCase().includes(query)) ||
+      (request.notes ?? '').toLowerCase().includes(query)
+    return matchesStatus && matchesStore && matchesQuery
+  }),
 )
 
 async function setRequestStatus(r: ApiRequest, status: string) {
@@ -426,9 +451,21 @@ const blankCampaign = () => ({
 const campaignForm = reactive(blankCampaign())
 const campaignEditing = computed(() => campaignForm.id !== '')
 const showCampaignForm = ref(false)
+const campaignSearch = ref('')
+const campaignTypeFilter = ref<CampaignType | 'all'>('all')
 const sortedCampaigns = computed(() =>
   [...campaigns.value].sort((a, b) => a.startDate.localeCompare(b.startDate)),
 )
+const filteredCampaigns = computed(() => {
+  const query = campaignSearch.value.trim().toLowerCase()
+  return sortedCampaigns.value.filter(
+    (campaign) =>
+      (campaignTypeFilter.value === 'all' || campaign.type === campaignTypeFilter.value) &&
+      (!query ||
+        campaign.title.toLowerCase().includes(query) ||
+        campaign.description.toLowerCase().includes(query)),
+  )
+})
 
 function editCampaign(c: ApiCampaign) {
   Object.assign(campaignForm, { ...c })
@@ -960,12 +997,24 @@ const confirmBtn = (key: string) =>
         </div>
       </form>
 
-      <p v-if="!sortedStores.length" class="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-        No stores have been added yet.
+      <div class="relative">
+        <input
+          v-model="storeSearch"
+          :class="[input, '!pl-10']"
+          type="search"
+          placeholder="Search by store number, name, or region…"
+        />
+        <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+        </svg>
+      </div>
+
+      <p v-if="!filteredStores.length" class="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
+        {{ sortedStores.length ? 'No stores match your search.' : 'No stores have been added yet.' }}
       </p>
       <div v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <article
-          v-for="store in sortedStores"
+          v-for="store in filteredStores"
           :key="store.id"
           class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
         >
@@ -1004,22 +1053,41 @@ const confirmBtn = (key: string) =>
 
     <!-- ==================== REQUESTS ==================== -->
     <div v-else-if="activeTab === 'requests'" class="mt-8 space-y-4">
-      <div class="flex flex-wrap gap-2">
-        <button
-          v-for="f in (['all', 'new', 'in_progress', 'done'] as const)"
-          :key="f"
-          :class="[
-            'rounded-full px-4 py-1.5 text-xs font-bold transition',
-            reqFilter === f ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200',
-          ]"
-          @click="reqFilter = f"
-        >
-          {{ f === 'all' ? 'All' : statusMeta[f]!.label }} · {{ reqCounts[f] }}
-        </button>
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="relative min-w-56 flex-1">
+          <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            v-model="requestSearch"
+            :class="[input, '!pl-10']"
+            type="search"
+            placeholder="Search requests, stores, contact, or items…"
+          />
+        </div>
+        <select v-model="requestStoreFilter" :class="[input, 'w-56']">
+          <option value="all">All stores</option>
+          <option v-for="store in sortedStores" :key="store.id" :value="String(store.id)">
+            {{ store.id }} — {{ store.name }}
+          </option>
+        </select>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="f in (['all', 'new', 'in_progress', 'done'] as const)"
+            :key="f"
+            :class="[
+              'rounded-full px-4 py-1.5 text-xs font-bold transition',
+              reqFilter === f ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200',
+            ]"
+            @click="reqFilter = f"
+          >
+            {{ f === 'all' ? 'All' : statusMeta[f]!.label }} · {{ reqCounts[f] }}
+          </button>
+        </div>
       </div>
 
       <div v-if="!filteredRequests.length" class="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-        Nothing here — new submissions from the request form will land in this inbox.
+        No requests match your filters.
       </div>
       <div
         v-for="r in filteredRequests"
@@ -1076,8 +1144,27 @@ const confirmBtn = (key: string) =>
 
     <!-- ==================== CALENDAR ==================== -->
     <div v-else-if="activeTab === 'calendar'" class="mt-8 space-y-5">
-      <div class="flex items-center justify-between">
-        <p class="text-sm text-slate-500">{{ campaigns.length }} campaigns — changes go live on the public calendar immediately.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="relative min-w-56 flex-1">
+          <svg class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            v-model="campaignSearch"
+            :class="[input, '!pl-10']"
+            type="search"
+            placeholder="Search campaigns…"
+          />
+        </div>
+        <select v-model="campaignTypeFilter" :class="[input, 'w-52']">
+          <option value="all">All campaign types</option>
+          <option v-for="(meta, type) in campaignTypes" :key="type" :value="type">
+            {{ meta.label }}
+          </option>
+        </select>
+        <p class="text-sm text-slate-500">
+          {{ filteredCampaigns.length }} of {{ campaigns.length }} campaigns
+        </p>
         <button :class="btn" @click="showCampaignForm = !showCampaignForm">
           {{ showCampaignForm ? '− Close' : '+ Add campaign' }}
         </button>
@@ -1117,9 +1204,12 @@ const confirmBtn = (key: string) =>
         </div>
       </form>
 
-      <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <p v-if="!filteredCampaigns.length" class="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
+        No campaigns match your search and filter.
+      </p>
+      <div v-else class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div
-          v-for="c in sortedCampaigns"
+          v-for="c in filteredCampaigns"
           :key="c.id"
           class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 last:border-b-0"
         >
