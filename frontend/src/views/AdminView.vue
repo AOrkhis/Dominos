@@ -1391,15 +1391,12 @@ const confirmBtn = (key: string) =>
         <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-6">
           {{ entryForm.id ? 'Edit leaderboard entry' : 'New leaderboard entry' }}
         </h3>
-        <input
-          v-model.number="entryForm.storeId"
-          :class="input"
-          type="number"
-          min="1"
-          step="1"
-          placeholder="Store number"
-          required
-        />
+        <select v-model="entryForm.storeId" :class="input" required>
+          <option value="" disabled>Select a store</option>
+          <option v-for="store in stores" :key="store.id" :value="store.id">
+            {{ store.id }} — {{ store.name }}
+          </option>
+        </select>
         <input v-model="entryForm.manager" :class="input" placeholder="Team member name" required />
         <input
           v-model.number="entryForm.qualifyingOrders"
