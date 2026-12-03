@@ -49,10 +49,6 @@
   }
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   @apply bg-slate-50 font-sans text-slate-800 antialiased;
 }

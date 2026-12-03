@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { SplitText } from 'gsap/SplitText'
 import DominoLogo from '@/components/DominoLogo.vue'
 import { apiGet, apiGetNullable } from '@/lib/api'
+
+gsap.registerPlugin(ScrollTrigger, SplitText)
+
+// Three.js ships in its own chunk, only fetched for the landing page.
+const PizzaScene = defineAsyncComponent(() => import('@/components/PizzaScene.vue'))
 
 interface HomeContest {
   title: string
@@ -87,12 +95,6 @@ async function loadLastContest() {
   }
 }
 
-onMounted(() => {
-  void loadCurrentContest()
-  void loadCalendarEvents()
-  void loadLastContest()
-})
-
 const tickerItems = [
   'National Offers',
   'Coupons',
@@ -112,42 +114,42 @@ const sections = [
     title: 'Marketing Calendar',
     text: 'Every national offer, digital push, fundraiser week and install window — planned ahead.',
     icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z',
-    accent: 'bg-brand-600',
+    accent: 'from-brand-500 to-brand-700',
   },
   {
     to: '/stores',
     title: 'Store Report',
     text: 'Quick access to your store\'s sales, orders and upsell performance. Pick your store number.',
     icon: 'M3 3v18h18M9 17V9m4 8v-5m4 5V6',
-    accent: 'bg-violet-600',
+    accent: 'from-violet-500 to-violet-700',
   },
   {
     to: '/materials',
     title: 'Marketing Material',
     text: 'Posters, flags, box toppers, menus, coupon sheets — the full catalog, by category.',
     icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
-    accent: 'bg-amber-500',
+    accent: 'from-amber-400 to-amber-600',
   },
   {
     to: '/request',
     title: 'Marketing Requests',
     text: 'Need something created? Send a request and the team turns it around for your store.',
     icon: 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8',
-    accent: 'bg-accent-500',
+    accent: 'from-accent-500 to-accent-700',
   },
   {
     to: '/contest',
     title: 'Upsell Contest',
     text: 'Live leaderboard, prizes and standings. See where your store ranks this month.',
     icon: 'M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0V4zm10 1h3a2 2 0 0 1-2 4h-1M7 5H4a2 2 0 0 0 2 4h1',
-    accent: 'bg-gold-500',
+    accent: 'from-gold-400 to-gold-500',
   },
   {
     to: '/request',
     title: 'Talk to the Team',
     text: 'Social media, loyalty, print runs, community events — if you can dream it, we\'ll make it.',
     icon: 'M8 12h8m-8 4h5M21 12a9 9 0 1 1-4.5-7.8L21 3l-.8 4.2A8.96 8.96 0 0 1 21 12z',
-    accent: 'bg-emerald-600',
+    accent: 'from-emerald-500 to-emerald-700',
   },
 ]
 
@@ -168,71 +170,425 @@ const steps = [
     text: 'The marketing team designs, prints and ships straight to your store.',
   },
 ]
+
+// ---------- counters ----------
+// Tweened 0 → 1 on scroll; the displayed numbers stay reactive to API data.
+const counterProgress = ref(1)
+const counters = computed(() => [
+  { label: 'Stores', value: 28, suffix: '' },
+  { label: 'Campaigns', value: campaigns.value.length || 8, suffix: '' },
+  { label: 'Material SKUs', value: 20, suffix: '+' },
+  { label: 'Live right now', value: activeEvents.value.length, suffix: '' },
+])
+
+// ---------- motion ----------
+const root = ref<HTMLElement>()
+const hero = ref<HTMLElement>()
+const webgl = ref(true)
+let ctx: gsap.Context | undefined
+let mm: gsap.MatchMedia | undefined
+let unmounted = false
+const motionOK = () => window.matchMedia('(prefers-reduced-motion: no-preference)').matches
+const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
+
+/** 3D tilt + moving glare on hover. Returns a cleanup. */
+function tilt(el: HTMLElement, max = 12) {
+  gsap.set(el, { transformPerspective: 900 })
+  const rx = gsap.quickTo(el, 'rotateX', { duration: 0.6, ease: 'power3' })
+  const ry = gsap.quickTo(el, 'rotateY', { duration: 0.6, ease: 'power3' })
+  const move = (e: PointerEvent) => {
+    const r = el.getBoundingClientRect()
+    const px = (e.clientX - r.left) / r.width
+    const py = (e.clientY - r.top) / r.height
+    ry((px - 0.5) * max)
+    rx((0.5 - py) * max)
+    el.style.setProperty('--gx', `${px * 100}%`)
+    el.style.setProperty('--gy', `${py * 100}%`)
+  }
+  const leave = () => {
+    rx(0)
+    ry(0)
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerleave', leave)
+  return () => {
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerleave', leave)
+  }
+}
+
+/** Buttons that lean toward the cursor. */
+function magnet(el: HTMLElement, strength = 0.35) {
+  const x = gsap.quickTo(el, 'x', { duration: 0.5, ease: 'power3' })
+  const y = gsap.quickTo(el, 'y', { duration: 0.5, ease: 'power3' })
+  const move = (e: PointerEvent) => {
+    const r = el.getBoundingClientRect()
+    x((e.clientX - (r.left + r.width / 2)) * strength)
+    y((e.clientY - (r.top + r.height / 2)) * strength)
+  }
+  const leave = () => {
+    x(0)
+    y(0)
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerleave', leave)
+  return () => {
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerleave', leave)
+  }
+}
+
+function setupMotion() {
+  const q = gsap.utils.selector(root.value!)
+  const headerH = () => document.querySelector('header')?.offsetHeight ?? 0
+  mm = gsap.matchMedia(root.value)
+
+  mm.add(
+    {
+      motion: '(prefers-reduced-motion: no-preference)',
+      desktop: '(min-width: 1024px)',
+      fine: '(hover: hover) and (pointer: fine)',
+    },
+    (context) => {
+      const { motion, desktop, fine } = context.conditions as Record<string, boolean>
+      if (!motion) return
+      const cleanups: (() => void)[] = []
+
+      // Hero intro: masked character reveal, then the rest cascades in.
+      const split = SplitText.create(q('.hero-title'), { type: 'words,chars', mask: 'words' })
+      gsap
+        .timeline({ defaults: { ease: 'expo.out' } })
+        .from(split.chars, { yPercent: 115, rotate: 6, duration: 1.1, stagger: 0.016 })
+        .from(q('.hero-fade'), { y: 28, autoAlpha: 0, duration: 0.9, stagger: 0.08 }, '-=0.8')
+        .from(q('.hero-card'), { y: 70, autoAlpha: 0, rotateX: -35, duration: 1.2, stagger: 0.12 }, '-=0.8')
+
+      // Hero copy drifts up and fades as you scroll away; cards at their own depth.
+      gsap.to(q('.hero-copy'), {
+        yPercent: -25,
+        autoAlpha: 0,
+        ease: 'none',
+        scrollTrigger: { trigger: hero.value, start: 'top top', end: 'bottom top', scrub: true },
+      })
+      q('.hero-card').forEach((card: HTMLElement) => {
+        gsap.to(card, {
+          y: () => -window.innerHeight * Number(card.dataset.depth ?? 0.3),
+          ease: 'none',
+          scrollTrigger: { trigger: hero.value, start: 'top top', end: 'bottom top', scrub: true },
+        })
+      })
+
+      // Slow-moving aurora behind everything.
+      q('.aurora').forEach((blob: HTMLElement, i: number) => {
+        gsap.to(blob, {
+          x: () => gsap.utils.random(-120, 120),
+          y: () => gsap.utils.random(-80, 80),
+          scale: () => gsap.utils.random(0.8, 1.3),
+          duration: 7 + i * 2,
+          ease: 'sine.inOut',
+          repeat: -1,
+          yoyo: true,
+          repeatRefresh: true,
+        })
+      })
+
+      // Crossing marquees whose speed and direction follow scroll velocity.
+      const tapes = q('.tape-track').map((track: HTMLElement, i: number) =>
+        gsap.fromTo(
+          track,
+          { xPercent: i % 2 ? -50 : 0 },
+          { xPercent: i % 2 ? 0 : -50, duration: 32, ease: 'none', repeat: -1 },
+        ),
+      )
+      let boost = 1
+      let dir = 1
+      const velocity = ScrollTrigger.create({
+        onUpdate: (self) => {
+          dir = self.direction
+          boost = Math.max(boost, 1 + Math.min(Math.abs(self.getVelocity()) / 220, 7))
+        },
+      })
+      const decay = () => {
+        boost += (1 - boost) * 0.06
+        tapes.forEach((t) => t.timeScale(boost * dir))
+      }
+      gsap.ticker.add(decay)
+      cleanups.push(() => {
+        gsap.ticker.remove(decay)
+        velocity.kill()
+      })
+
+      // Statement: words light up as they scroll through the viewport.
+      const words = SplitText.create(q('.statement'), { type: 'words' })
+      gsap.from(words.words, {
+        opacity: 0.12,
+        stagger: 0.08,
+        ease: 'none',
+        scrollTrigger: { trigger: q('.statement')[0], start: 'top 80%', end: 'bottom 45%', scrub: true },
+      })
+
+      // Count-up.
+      counterProgress.value = 0
+      gsap.to(counterProgress, {
+        value: 1,
+        duration: 2.2,
+        ease: 'power3.out',
+        scrollTrigger: { trigger: q('.counters')[0], start: 'top 85%', once: true },
+      })
+      gsap.from(q('.counter-cell'), {
+        y: 50,
+        autoAlpha: 0,
+        stagger: 0.1,
+        duration: 1,
+        ease: 'expo.out',
+        scrollTrigger: { trigger: q('.counters')[0], start: 'top 85%' },
+      })
+
+      // Quick access: pinned horizontal gallery on desktop, staggered grid elsewhere.
+      const hsection = q('.hscroll')[0] as HTMLElement
+      const track = q('.hscroll-track')[0] as HTMLElement
+      if (desktop) {
+        hsection.classList.add('is-horizontal')
+        hsection.style.setProperty('--header-h', `${headerH()}px`)
+        const distance = () => track.scrollWidth - window.innerWidth
+        const slide = gsap.to(track, {
+          x: () => -distance(),
+          ease: 'none',
+          scrollTrigger: {
+            trigger: hsection,
+            start: () => `top ${headerH()}px`,
+            end: () => `+=${distance()}`,
+            pin: true,
+            scrub: 1,
+            invalidateOnRefresh: true,
+          },
+        })
+        gsap.to(q('.hscroll-progress'), {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: hsection,
+            start: () => `top ${headerH()}px`,
+            end: () => `+=${distance()}`,
+            scrub: true,
+          },
+        })
+        q('.hcard-wrap').forEach((card: HTMLElement) => {
+          gsap.from(card, {
+            rotateY: -38,
+            z: -260,
+            autoAlpha: 0.25,
+            transformPerspective: 1200,
+            transformOrigin: 'left center',
+            ease: 'none',
+            scrollTrigger: { trigger: card, containerAnimation: slide, start: 'left 100%', end: 'left 55%', scrub: true },
+          })
+        })
+        cleanups.push(() => hsection.classList.remove('is-horizontal'))
+      } else {
+        gsap.from(q('.hcard-wrap'), {
+          y: 60,
+          autoAlpha: 0,
+          stagger: 0.08,
+          duration: 1,
+          ease: 'expo.out',
+          scrollTrigger: { trigger: track, start: 'top 85%' },
+        })
+      }
+
+      // Steps: the connecting line draws itself, steps pop in along it.
+      const stepsTl = gsap.timeline({
+        scrollTrigger: { trigger: q('.steps')[0], start: 'top 75%', end: 'bottom 60%', scrub: 1 },
+      })
+      stepsTl
+        .from(q('.steps-line'), { scaleX: 0, transformOrigin: 'left center', ease: 'none', duration: 3 })
+        .from(q('.step'), { y: 60, autoAlpha: 0, rotateX: -40, stagger: 1, duration: 1, ease: 'power2.out' }, 0)
+      gsap.from(q('.steps-intro > *'), {
+        y: 40,
+        autoAlpha: 0,
+        stagger: 0.1,
+        duration: 1,
+        ease: 'expo.out',
+        scrollTrigger: { trigger: q('.steps-intro')[0], start: 'top 80%' },
+      })
+
+      // Section headings slide up from a mask.
+      q('.reveal').forEach((el: HTMLElement) => {
+        gsap.from(el, {
+          y: 50,
+          autoAlpha: 0,
+          duration: 1.1,
+          ease: 'expo.out',
+          scrollTrigger: { trigger: el, start: 'top 85%' },
+        })
+      })
+
+      // Contest banner zooms into place and its dots drift.
+      gsap.fromTo(
+        q('.contest-wrap'),
+        { scale: 0.86, borderRadius: '4rem', autoAlpha: 0.4 },
+        {
+          scale: 1,
+          borderRadius: '1.5rem',
+          autoAlpha: 1,
+          ease: 'none',
+          scrollTrigger: { trigger: q('.contest-wrap')[0], start: 'top 95%', end: 'top 45%', scrub: true },
+        },
+      )
+      if (q('.contest-dots').length) gsap.to(q('.contest-dots'), {
+        backgroundPosition: '0px -160px',
+        ease: 'none',
+        scrollTrigger: { trigger: q('.contest-wrap')[0], start: 'top bottom', end: 'bottom top', scrub: true },
+      })
+
+      if (fine) {
+        q('.tilt').forEach((el: HTMLElement) => cleanups.push(tilt(el)))
+        q('.magnetic').forEach((el: HTMLElement) => cleanups.push(magnet(el)))
+        // Hero cards follow the cursor at their own depth + a spotlight follows it.
+        const heroEl = hero.value!
+        const movers = q('.hero-card-inner').map((card: HTMLElement) => ({
+          d: Number(card.parentElement?.dataset.depth ?? 0.3),
+          x: gsap.quickTo(card, 'x', { duration: 1, ease: 'power3' }),
+          y: gsap.quickTo(card, 'y', { duration: 1, ease: 'power3' }),
+        }))
+        const onHero = (e: PointerEvent) => {
+          const r = heroEl.getBoundingClientRect()
+          heroEl.style.setProperty('--mx', `${e.clientX - r.left}px`)
+          heroEl.style.setProperty('--my', `${e.clientY - r.top}px`)
+          const nx = (e.clientX - r.left) / r.width - 0.5
+          const ny = (e.clientY - r.top) / r.height - 0.5
+          movers.forEach((m) => {
+            m.x(nx * -80 * m.d)
+            m.y(ny * -60 * m.d)
+          })
+        }
+        heroEl.addEventListener('pointermove', onHero)
+        cleanups.push(() => heroEl.removeEventListener('pointermove', onHero))
+      }
+
+      return () => {
+        cleanups.forEach((fn) => fn())
+        counterProgress.value = 1
+      }
+    },
+  )
+}
+
+/** Data-driven blocks render after the API answers — animate them then. */
+function setupLateMotion() {
+  if (!motionOK() || !root.value || !root.value.querySelector('.event-card')) {
+    ScrollTrigger.refresh()
+    return
+  }
+  ctx = gsap.context(() => {
+    gsap.from('.event-card', {
+      y: 90,
+      rotateX: -70,
+      autoAlpha: 0,
+      transformPerspective: 1000,
+      transformOrigin: 'top center',
+      stagger: 0.12,
+      duration: 1.2,
+      ease: 'expo.out',
+      scrollTrigger: { trigger: '.events-grid', start: 'top 85%' },
+    })
+  }, root.value)
+  if (finePointer()) {
+    const offs = gsap.utils.toArray<HTMLElement>('.event-card .tilt-late', root.value).map((el) => tilt(el, 10))
+    ctx.add(() => () => offs.forEach((fn) => fn()))
+  }
+  ScrollTrigger.refresh()
+}
+
+onMounted(async () => {
+  const loads = Promise.allSettled([loadCurrentContest(), loadCalendarEvents(), loadLastContest()])
+  // Wait for webfonts so SplitText measures the real glyphs.
+  await document.fonts.ready
+  if (unmounted) return
+  setupMotion()
+  await loads
+  await nextTick()
+  if (!unmounted) setupLateMotion()
+})
+
+onBeforeUnmount(() => {
+  unmounted = true
+  ctx?.revert()
+  mm?.revert()
+})
 </script>
 
 <template>
-  <!-- Hero -->
-  <section class="relative overflow-hidden bg-brand-950">
-    <div
-      class="absolute inset-0 opacity-[0.06]"
-      :style="{
-        backgroundImage: 'radial-gradient(circle at 1px 1px, white 1.5px, transparent 0)',
-        backgroundSize: '30px 30px',
-      }"
-    />
-    <div class="absolute top-0 right-0 h-96 w-96 rounded-full bg-accent-500/20 blur-3xl" />
-    <div class="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
-
-    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-28">
-      <div class="animate-fade-up">
-        <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-200">
-          <span class="h-2 w-2 rounded-full bg-accent-500" />
-          DOMINO'S FRANCHISE MARKETING — QUÉBEC
-        </div>
-        <h1 class="font-display mt-6 text-5xl leading-[1.05] font-extrabold tracking-tight text-white sm:text-6xl">
-          Everything your store needs to
-          <span class="text-gold-400">sell more pizza.</span>
-        </h1>
-        <p class="mt-6 max-w-lg text-lg leading-relaxed text-brand-200">
-          National offers, local campaigns, print materials, fundraisers, contests and store
-          performance — one portal for the whole marketing team.
-        </p>
-        <div class="mt-8 flex flex-wrap gap-4">
-          <RouterLink
-            to="/materials"
-            class="rounded-full bg-accent-500 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-accent-500/30 transition hover:-translate-y-0.5 hover:bg-accent-600"
-          >
-            Browse Materials
-          </RouterLink>
-          <RouterLink
-            to="/calendar"
-            class="rounded-full border border-white/20 bg-white/5 px-7 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-white/10"
-          >
-            Marketing Calendar
-          </RouterLink>
-        </div>
-        <dl class="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-8">
-          <div>
-            <dt class="text-xs font-medium tracking-wide text-brand-300 uppercase">Stores</dt>
-            <dd class="font-display mt-1 text-3xl font-extrabold text-white">28</dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium tracking-wide text-brand-300 uppercase">Campaigns</dt>
-            <dd class="font-display mt-1 text-3xl font-extrabold text-white">8</dd>
-          </div>
-          <div>
-            <dt class="text-xs font-medium tracking-wide text-brand-300 uppercase">Material SKUs</dt>
-            <dd class="font-display mt-1 text-3xl font-extrabold text-white">20+</dd>
-          </div>
-        </dl>
+  <div ref="root">
+    <!-- ==================== HERO ==================== -->
+    <section
+      ref="hero"
+      class="hero relative isolate flex min-h-[calc(100svh-6.25rem)] items-center overflow-hidden bg-brand-950"
+    >
+      <!-- Atmosphere: aurora, cursor spotlight, dot grid, film grain -->
+      <div class="pointer-events-none absolute inset-0 -z-10">
+        <div class="aurora absolute -top-40 right-[-10%] h-[36rem] w-[36rem] rounded-full bg-accent-500/25 blur-[120px]" />
+        <div class="aurora absolute bottom-[-20%] left-[10%] h-[32rem] w-[32rem] rounded-full bg-brand-500/30 blur-[120px]" />
+        <div class="aurora absolute top-1/3 left-1/2 h-72 w-72 rounded-full bg-gold-400/15 blur-[100px]" />
+        <div class="spotlight absolute inset-0" />
+        <div
+          class="absolute inset-0 opacity-[0.07]"
+          :style="{
+            backgroundImage: 'radial-gradient(circle at 1px 1px, white 1.2px, transparent 0)',
+            backgroundSize: '32px 32px',
+            maskImage: 'radial-gradient(ellipse at 60% 40%, black 30%, transparent 75%)',
+          }"
+        />
+        <div class="grain absolute -inset-[50%]" />
       </div>
 
-      <!-- Hero visual -->
-      <div class="relative hidden lg:block">
-        <div class="relative mx-auto aspect-square max-w-md">
-          <DominoLogo class="absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 drop-shadow-2xl" />
+      <!-- 3D pizza -->
+      <div class="absolute inset-x-0 bottom-0 h-[48%] lg:inset-y-0 lg:left-[38%] lg:h-auto">
+        <PizzaScene v-if="webgl" :trigger="hero" @failed="webgl = false" />
+        <div v-else class="flex h-full items-center justify-center">
+          <DominoLogo class="h-56 w-56 drop-shadow-2xl" />
+        </div>
+      </div>
 
-          <div class="absolute top-4 -left-4 max-w-64 animate-fade-up rounded-2xl border border-white/10 bg-white/10 p-4 shadow-xl backdrop-blur-md" style="animation-delay: 0.15s">
+      <div class="relative mx-auto w-full max-w-7xl px-4 pt-16 pb-[52vh] sm:px-6 lg:py-24">
+        <div class="hero-copy max-w-xl">
+          <div class="hero-fade inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-200 backdrop-blur">
+            <span class="relative flex h-2 w-2">
+              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-500 opacity-75" />
+              <span class="relative inline-flex h-2 w-2 rounded-full bg-accent-500" />
+            </span>
+            DOMINO'S FRANCHISE MARKETING — QUÉBEC
+          </div>
+          <h1 class="hero-title font-display mt-6 text-5xl leading-[1.02] font-extrabold tracking-tight text-white sm:text-6xl xl:text-7xl">
+            Everything your store needs to
+            <span class="text-gold-400">sell more pizza.</span>
+          </h1>
+          <p class="hero-fade mt-6 max-w-lg text-lg leading-relaxed text-brand-200">
+            National offers, local campaigns, print materials, fundraisers, contests and store
+            performance — one portal for the whole marketing team.
+          </p>
+          <div class="hero-fade mt-9 flex flex-wrap gap-4">
+            <RouterLink
+              to="/materials"
+              class="magnetic group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-accent-500 px-8 py-4 text-sm font-bold text-white shadow-xl shadow-accent-500/30"
+            >
+              <span class="absolute inset-0 -translate-x-full bg-white/20 transition-transform duration-500 group-hover:translate-x-0" />
+              <span class="relative">Browse Materials</span>
+              <svg class="relative h-4 w-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+            </RouterLink>
+            <RouterLink
+              to="/calendar"
+              class="magnetic rounded-full border border-white/20 bg-white/5 px-8 py-4 text-sm font-bold text-white backdrop-blur transition-colors hover:bg-white/10"
+            >
+              Marketing Calendar
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating live-data cards -->
+      <div class="pointer-events-none absolute inset-0 hidden lg:block" style="perspective: 1000px">
+        <div class="hero-card absolute top-[12%] right-[5%] w-64" data-depth="0.5">
+          <div class="hero-card-inner pointer-events-auto rounded-2xl border border-white/10 bg-white/10 p-4 shadow-2xl backdrop-blur-xl">
             <p class="text-[10px] font-bold tracking-widest text-brand-200 uppercase">Upcoming events</p>
             <template v-if="!campaignsLoading && !campaignsError && upcomingEvents.length">
               <p
@@ -252,8 +608,10 @@ const steps = [
             <p v-else-if="campaignsError" class="mt-1 text-sm font-semibold text-white">Calendar unavailable</p>
             <p v-else class="mt-1 text-sm font-semibold text-white">No upcoming events</p>
           </div>
+        </div>
 
-          <div class="absolute right-0 bottom-10 max-w-64 animate-fade-up rounded-2xl border border-white/10 bg-white/10 p-4 shadow-xl backdrop-blur-md" style="animation-delay: 0.3s">
+        <div class="hero-card absolute right-[3%] bottom-[18%] w-60" data-depth="0.8">
+          <div class="hero-card-inner pointer-events-auto rounded-2xl border border-white/10 bg-white/10 p-4 shadow-2xl backdrop-blur-xl">
             <p class="text-[10px] font-bold tracking-widest text-brand-200 uppercase">This week</p>
             <template v-if="!campaignsLoading && !campaignsError && activeEvents.length">
               <p
@@ -272,8 +630,10 @@ const steps = [
             <p v-else-if="campaignsError" class="mt-1 text-sm text-brand-200">Calendar unavailable</p>
             <p v-else class="mt-1 text-sm font-semibold text-white">No active events</p>
           </div>
+        </div>
 
-          <div class="absolute bottom-0 left-6 max-w-64 animate-fade-up rounded-2xl border border-white/10 bg-accent-500/90 p-4 shadow-xl backdrop-blur-md" style="animation-delay: 0.45s">
+        <div class="hero-card absolute bottom-[8%] left-[44%] w-64" data-depth="0.3">
+          <div class="hero-card-inner pointer-events-auto rounded-2xl border border-white/10 bg-accent-500/90 p-4 shadow-2xl backdrop-blur-xl">
             <template v-if="lastContest">
               <p class="text-[10px] font-bold tracking-widest text-white/80 uppercase">Last contest winners</p>
               <p class="font-display mt-1 truncate text-sm font-extrabold text-white" :title="lastContest.title">
@@ -297,75 +657,127 @@ const steps = [
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Ticker -->
-    <div class="relative border-t border-white/10 bg-white/5 py-3.5">
-      <div class="flex overflow-hidden">
-        <div class="animate-ticker flex shrink-0 items-center gap-8 pr-8 whitespace-nowrap">
+      <!-- Scroll cue -->
+      <div class="hero-fade absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[10px] font-bold tracking-[0.3em] text-brand-300 uppercase lg:flex">
+        <span class="flex h-9 w-5 justify-center rounded-full border border-white/25 pt-1.5">
+          <span class="scroll-dot h-1.5 w-1 rounded-full bg-white" />
+        </span>
+        Scroll
+      </div>
+    </section>
+
+    <!-- ==================== CROSSING TAPES ==================== -->
+    <section class="relative overflow-hidden bg-slate-50 py-14" aria-label="What we cover">
+      <div class="-mx-8 -rotate-2 bg-accent-500 py-4 shadow-xl">
+        <div class="tape-track flex w-max">
           <span
-            v-for="item in [...tickerItems, ...tickerItems]"
-            :key="item + Math.random()"
-            class="flex items-center gap-8 text-xs font-bold tracking-[0.2em] text-brand-200 uppercase"
+            v-for="(item, i) in [...tickerItems, ...tickerItems]"
+            :key="`a-${i}`"
+            class="font-display flex items-center gap-6 px-6 text-2xl font-extrabold tracking-tight whitespace-nowrap text-white uppercase sm:text-3xl"
           >
-            {{ item }} <span class="text-accent-500">✦</span>
+            {{ item }} <span class="text-gold-400">✦</span>
           </span>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- Sections grid -->
-  <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-    <div class="max-w-2xl">
-      <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Quick Access</p>
-      <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-        Jump straight to what you need
-      </h2>
-    </div>
-
-    <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <RouterLink
-        v-for="s in sections"
-        :key="s.title"
-        :to="s.to"
-        class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-brand-300 hover:shadow-xl"
-      >
-        <div :class="['inline-flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-lg', s.accent]">
-          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path :d="s.icon" />
-          </svg>
+      <div class="-mx-8 -mt-3 rotate-1 bg-brand-900 py-4 shadow-xl">
+        <div class="tape-track flex w-max">
+          <span
+            v-for="(item, i) in [...tickerItems, ...tickerItems].reverse()"
+            :key="`b-${i}`"
+            class="tape-outline font-display flex items-center gap-6 px-6 text-2xl font-extrabold tracking-tight whitespace-nowrap uppercase sm:text-3xl"
+          >
+            {{ item }} <span class="text-accent-500 [-webkit-text-stroke:0]">●</span>
+          </span>
         </div>
-        <h3 class="font-display mt-4 text-lg font-bold text-slate-900 transition group-hover:text-brand-700">
-          {{ s.title }}
-        </h3>
-        <p class="mt-2 text-sm leading-relaxed text-slate-600">{{ s.text }}</p>
-        <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600">
-          Open
-          <svg class="h-4 w-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M5 12h14m-6-6 6 6-6 6" />
-          </svg>
-        </span>
-      </RouterLink>
-    </div>
-  </section>
+      </div>
+    </section>
 
-  <!-- How it works -->
-  <section class="border-y border-slate-200 bg-white">
-    <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-      <div class="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:items-center">
-        <div>
-          <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">How it works</p>
-          <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            From idea to in-store, in three steps
-          </h2>
-          <p class="mt-4 leading-relaxed text-slate-600">
-            Need something created? See the marketing material page for ideas, then make a request —
-            the team handles design, print and shipping.
-          </p>
+    <!-- ==================== STATEMENT + COUNTERS ==================== -->
+    <section class="mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:py-32">
+      <p class="reveal text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">One portal</p>
+      <h2 class="statement font-display mt-5 text-3xl leading-[1.12] font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
+        Offers, print, contests and store reports — everything the marketing team runs, in one place,
+        built to help every store <span class="text-accent-500">sell more pizza.</span>
+      </h2>
+
+      <dl class="counters mt-16 grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 lg:grid-cols-4">
+        <div v-for="c in counters" :key="c.label" class="counter-cell bg-white p-7 sm:p-9">
+          <dd class="font-display text-5xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:text-6xl">
+            {{ Math.round(c.value * counterProgress) }}<span class="text-accent-500">{{ c.suffix }}</span>
+          </dd>
+          <dt class="mt-2 text-xs font-bold tracking-[0.2em] text-slate-500 uppercase">{{ c.label }}</dt>
+        </div>
+      </dl>
+    </section>
+
+    <!-- ==================== QUICK ACCESS (pinned horizontal on desktop) ==================== -->
+    <section class="hscroll relative overflow-hidden bg-brand-950 py-20 text-white">
+      <div class="pointer-events-none absolute inset-0">
+        <div class="absolute top-0 left-1/4 h-96 w-96 rounded-full bg-brand-500/20 blur-[120px]" />
+        <div class="absolute right-0 bottom-0 h-80 w-80 rounded-full bg-accent-500/15 blur-[120px]" />
+      </div>
+      <div class="hscroll-inner relative">
+        <div class="mx-auto flex w-full max-w-7xl flex-wrap items-end justify-between gap-6 px-4 sm:px-6">
+          <div>
+            <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Quick Access</p>
+            <h2 class="font-display mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">
+              Jump straight to<br class="hidden sm:block" /> what you need
+            </h2>
+          </div>
+          <div class="hscroll-progress-wrap hidden h-1 w-48 overflow-hidden rounded-full bg-white/10">
+            <div class="hscroll-progress h-full w-full origin-left scale-x-0 bg-accent-500" />
+          </div>
+        </div>
+
+        <div class="hscroll-track">
+          <div v-for="(s, i) in sections" :key="s.title" class="hcard-wrap">
+            <RouterLink
+              :to="s.to"
+              class="hcard tilt group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-7 backdrop-blur-sm transition-colors hover:border-white/25 hover:bg-white/[0.07]"
+            >
+              <span class="glare pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+              <div class="flex items-start justify-between">
+                <div :class="['inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg', s.accent]">
+                  <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path :d="s.icon" />
+                  </svg>
+                </div>
+                <span class="font-display text-6xl font-extrabold text-white/[0.06] transition group-hover:text-white/15">
+                  {{ String(i + 1).padStart(2, '0') }}
+                </span>
+              </div>
+              <h3 class="font-display mt-auto pt-10 text-2xl font-bold">{{ s.title }}</h3>
+              <p class="mt-3 text-sm leading-relaxed text-brand-200">{{ s.text }}</p>
+              <span class="mt-6 inline-flex items-center gap-2 text-sm font-bold text-gold-400">
+                Open
+                <svg class="h-4 w-4 transition group-hover:translate-x-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                  <path d="M5 12h14m-6-6 6 6-6 6" />
+                </svg>
+              </span>
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== HOW IT WORKS ==================== -->
+    <section class="bg-white">
+      <div class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:py-32">
+        <div class="steps-intro flex flex-wrap items-end justify-between gap-6">
+          <div class="max-w-2xl">
+            <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">How it works</p>
+            <h2 class="font-display mt-3 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+              From idea to in-store, in three steps
+            </h2>
+            <p class="mt-4 leading-relaxed text-slate-600">
+              Need something created? See the marketing material page for ideas, then make a request —
+              the team handles design, print and shipping.
+            </p>
+          </div>
           <RouterLink
             to="/request"
-            class="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:-translate-y-0.5 hover:bg-brand-700"
+            class="magnetic inline-flex items-center gap-2 rounded-full bg-brand-600 px-7 py-4 text-sm font-bold text-white shadow-xl shadow-brand-600/25 transition-colors hover:bg-brand-700"
           >
             Make a Request
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -373,127 +785,254 @@ const steps = [
             </svg>
           </RouterLink>
         </div>
-        <ol class="grid gap-4 sm:grid-cols-3">
-          <li
-            v-for="step in steps"
-            :key="step.n"
-            class="rounded-2xl border border-slate-200 bg-slate-50 p-6 transition hover:border-brand-300 hover:bg-brand-50"
-          >
-            <span class="font-display text-3xl font-extrabold text-brand-600/30">{{ step.n }}</span>
-            <h3 class="font-display mt-3 font-bold text-slate-900">{{ step.title }}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-slate-600">{{ step.text }}</p>
+
+        <ol class="steps relative mt-16 grid gap-6 md:grid-cols-3" style="perspective: 1000px">
+          <div class="absolute top-8 right-[16%] left-[16%] hidden h-0.5 bg-slate-200 md:block">
+            <div class="steps-line h-full w-full bg-gradient-to-r from-brand-500 via-accent-500 to-gold-400" />
+          </div>
+          <li v-for="step in steps" :key="step.n" class="step relative text-center">
+            <span class="font-display relative z-10 mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-950 text-xl font-extrabold text-white shadow-xl ring-8 ring-white">
+              {{ step.n }}
+            </span>
+            <h3 class="font-display mt-6 text-xl font-bold text-slate-900">{{ step.title }}</h3>
+            <p class="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-slate-600">{{ step.text }}</p>
           </li>
         </ol>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Upcoming calendar events -->
-  <section class="border-y border-slate-200 bg-slate-50">
-    <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Plan Ahead</p>
-          <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Upcoming Events
-          </h2>
-          <p class="mt-2 text-slate-600">The next three events on the marketing calendar.</p>
+    <!-- ==================== UPCOMING EVENTS ==================== -->
+    <section class="border-y border-slate-200 bg-slate-50">
+      <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+        <div class="reveal flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Plan Ahead</p>
+            <h2 class="font-display mt-3 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+              Upcoming Events
+            </h2>
+            <p class="mt-2 text-slate-600">The next three events on the marketing calendar.</p>
+          </div>
+          <RouterLink
+            to="/calendar"
+            class="group inline-flex items-center gap-2 text-sm font-bold text-brand-600 transition hover:text-brand-800"
+          >
+            View full calendar
+            <svg class="h-4 w-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M5 12h14m-6-6 6 6-6 6" />
+            </svg>
+          </RouterLink>
         </div>
+
+        <p v-if="campaignsLoading" class="mt-8 text-slate-500">Loading upcoming events…</p>
+        <p v-else-if="campaignsError" class="mt-8 text-sm font-semibold text-accent-600">
+          Upcoming events are unavailable: {{ campaignsError }}
+        </p>
+        <div v-else-if="upcomingEvents.length" class="events-grid mt-10 grid gap-5 md:grid-cols-3">
+          <article
+            v-for="(event, index) in upcomingEvents.slice(0, 3)"
+            :key="`${event.title}-${event.startDate}`"
+            class="event-card"
+          >
+            <div class="tilt-late group relative h-full overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-shadow hover:shadow-2xl">
+              <span class="glare glare-dark pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-bold tracking-wider text-brand-600 uppercase">Event {{ index + 1 }}</p>
+                <span class="font-display text-4xl font-extrabold text-slate-100">{{ String(index + 1).padStart(2, '0') }}</span>
+              </div>
+              <p class="mt-4 inline-flex rounded-full bg-brand-50 px-3 py-1 text-sm font-bold text-brand-700">
+                {{ fmtContestDate(event.startDate) }} – {{ fmtContestDate(event.endDate) }}
+              </p>
+              <h3 class="font-display mt-4 text-xl font-bold text-slate-900">{{ event.title }}</h3>
+            </div>
+          </article>
+        </div>
+        <p v-else class="mt-8 text-slate-500">No upcoming events are scheduled.</p>
+      </div>
+    </section>
+
+    <!-- ==================== CONTEST ==================== -->
+    <section class="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+      <div class="contest-wrap overflow-hidden rounded-3xl">
         <RouterLink
-          to="/calendar"
-          class="inline-flex items-center gap-2 text-sm font-bold text-brand-600 transition hover:text-brand-800"
+          v-if="contest"
+          to="/contest"
+          class="contest-banner group relative block bg-gradient-to-r from-accent-700 via-accent-500 to-rose-500 p-10 shadow-2xl shadow-accent-500/25 sm:p-16"
         >
-          View full calendar
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-            <path d="M5 12h14m-6-6 6 6-6 6" />
-          </svg>
+          <div
+            class="contest-dots absolute inset-0 opacity-15"
+            :style="{
+              backgroundImage: 'radial-gradient(circle at 1px 1px, white 1.5px, transparent 0)',
+              backgroundSize: '26px 26px',
+            }"
+          />
+          <div class="relative flex flex-wrap items-center justify-between gap-8">
+            <div class="max-w-xl">
+              <p class="flex items-center gap-2 text-xs font-bold tracking-[0.3em] text-white/80 uppercase">
+                <span class="h-2 w-2 animate-pulse rounded-full bg-white" /> Live Contest
+              </p>
+              <h2 class="font-display mt-3 text-4xl font-extrabold text-white sm:text-5xl">
+                {{ contest.title }}
+              </h2>
+              <p class="mt-3 leading-relaxed text-white/85">{{ contest.intro }}</p>
+              <p class="mt-3 text-sm font-semibold text-white/90">
+                {{ fmtContestDate(contest.startDate) }} – {{ fmtContestDate(contest.endDate) }}
+              </p>
+              <div class="mt-4 flex flex-wrap gap-3 text-sm text-white/90">
+                <span class="rounded-full bg-white/15 px-3 py-1">Team prize: {{ contest.teamPrize }}</span>
+                <span class="rounded-full bg-white/15 px-3 py-1">Manager prize: {{ contest.storePrize }}</span>
+              </div>
+            </div>
+            <span class="magnetic inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-bold text-accent-600 shadow-xl">
+              View Leaderboard
+              <svg class="h-4 w-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </span>
+          </div>
+        </RouterLink>
+        <RouterLink
+          v-else
+          to="/contest"
+          class="group block rounded-3xl border border-slate-200 bg-white p-10 shadow-sm transition hover:border-brand-300 hover:shadow-lg sm:p-14"
+        >
+          <p class="text-xs font-bold tracking-[0.3em] text-brand-500 uppercase">Upsell Contest</p>
+          <h2 class="font-display mt-3 text-3xl font-extrabold text-slate-900 sm:text-4xl">
+            {{ contestLoading ? 'Checking for a live contest…' : contestError ? 'Contest information unavailable' : 'No live contests right now' }}
+          </h2>
+          <p class="mt-3 text-slate-600">
+            {{ contestError || 'Check back soon for the next event and leaderboard.' }}
+          </p>
+          <p
+            v-if="!contestLoading && !contestError && !campaignsLoading && !campaignsError && upcomingEvents.length"
+            class="mt-4 text-sm font-semibold text-brand-700"
+          >
+            Next calendar event: {{ upcomingEvents[0]!.title }} · {{ fmtContestDate(upcomingEvents[0]!.startDate) }}
+          </p>
+          <span class="mt-5 inline-flex items-center gap-2 text-sm font-bold text-brand-600">
+            Visit contest page
+            <svg class="h-4 w-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <path d="M5 12h14m-6-6 6 6-6 6" />
+            </svg>
+          </span>
         </RouterLink>
       </div>
-
-      <p v-if="campaignsLoading" class="mt-8 text-slate-500">Loading upcoming events…</p>
-      <p v-else-if="campaignsError" class="mt-8 text-sm font-semibold text-accent-600">
-        Upcoming events are unavailable: {{ campaignsError }}
-      </p>
-      <div v-else-if="upcomingEvents.length" class="mt-8 grid gap-4 md:grid-cols-3">
-        <article
-          v-for="(event, index) in upcomingEvents.slice(0, 3)"
-          :key="`${event.title}-${event.startDate}`"
-          class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          <p class="text-xs font-bold tracking-wider text-brand-600 uppercase">
-            Event {{ index + 1 }}
-          </p>
-          <p class="mt-3 text-sm font-semibold text-slate-500">
-            {{ fmtContestDate(event.startDate) }} – {{ fmtContestDate(event.endDate) }}
-          </p>
-          <h3 class="font-display mt-2 text-lg font-bold text-slate-900">{{ event.title }}</h3>
-        </article>
-      </div>
-      <p v-else class="mt-8 text-slate-500">No upcoming events are scheduled.</p>
-    </div>
-  </section>
-
-  <!-- Contest banner -->
-  <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-    <RouterLink
-      v-if="contest"
-      to="/contest"
-      class="group relative block overflow-hidden rounded-3xl bg-gradient-to-r from-accent-600 via-accent-500 to-rose-500 p-10 shadow-2xl shadow-accent-500/25 sm:p-14"
-    >
-      <div
-        class="absolute inset-0 opacity-15"
-        :style="{
-          backgroundImage: 'radial-gradient(circle at 1px 1px, white 1.5px, transparent 0)',
-          backgroundSize: '26px 26px',
-        }"
-      />
-      <div class="relative flex flex-wrap items-center justify-between gap-8">
-        <div class="max-w-xl">
-          <p class="text-xs font-bold tracking-[0.3em] text-white/80 uppercase">Live Contest</p>
-          <h2 class="font-display mt-3 text-3xl font-extrabold text-white sm:text-4xl">
-            {{ contest.title }}
-          </h2>
-          <p class="mt-3 leading-relaxed text-white/85">{{ contest.intro }}</p>
-          <p class="mt-3 text-sm font-semibold text-white/90">
-            {{ fmtContestDate(contest.startDate) }} – {{ fmtContestDate(contest.endDate) }}
-          </p>
-          <div class="mt-4 flex flex-wrap gap-3 text-sm text-white/90">
-            <span>Team prize: {{ contest.teamPrize }}</span>
-            <span>Manager prize: {{ contest.storePrize }}</span>
-          </div>
-        </div>
-        <span class="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-accent-600 shadow-lg transition group-hover:scale-105">
-          View Leaderboard
-          <svg class="h-4 w-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-            <path d="M5 12h14m-6-6 6 6-6 6" />
-          </svg>
-        </span>
-      </div>
-    </RouterLink>
-    <RouterLink
-      v-else
-      to="/contest"
-      class="group block rounded-3xl border border-slate-200 bg-white p-10 shadow-sm transition hover:border-brand-300 hover:shadow-lg sm:p-14"
-    >
-      <p class="text-xs font-bold tracking-[0.3em] text-brand-500 uppercase">Upsell Contest</p>
-      <h2 class="font-display mt-3 text-3xl font-extrabold text-slate-900 sm:text-4xl">
-        {{ contestLoading ? 'Checking for a live contest…' : contestError ? 'Contest information unavailable' : 'No live contests right now' }}
-      </h2>
-      <p class="mt-3 text-slate-600">
-        {{ contestError || 'Check back soon for the next event and leaderboard.' }}
-      </p>
-      <p
-        v-if="!contestLoading && !contestError && !campaignsLoading && !campaignsError && upcomingEvents.length"
-        class="mt-4 text-sm font-semibold text-brand-700"
-      >
-        Next calendar event: {{ upcomingEvents[0]!.title }} · {{ fmtContestDate(upcomingEvents[0]!.startDate) }}
-      </p>
-      <span class="mt-5 inline-flex items-center gap-2 text-sm font-bold text-brand-600">
-        Visit contest page
-        <svg class="h-4 w-4 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-          <path d="M5 12h14m-6-6 6 6-6 6" />
-        </svg>
-      </span>
-    </RouterLink>
-  </section>
+    </section>
+  </div>
 </template>
+
+<style scoped>
+/* Cursor spotlight (vars set from JS on fine pointers). */
+.spotlight {
+  background: radial-gradient(
+    600px circle at var(--mx, 70%) var(--my, 40%),
+    rgb(61 157 199 / 0.16),
+    transparent 60%
+  );
+}
+
+/* Animated film grain — gives the hero a footage-like texture. */
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.08;
+  mix-blend-mode: overlay;
+  animation: grain 0.9s steps(6) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-4%, 3%); }
+  40% { transform: translate(3%, -5%); }
+  60% { transform: translate(-6%, -2%); }
+  80% { transform: translate(5%, 4%); }
+  100% { transform: translate(0, 0); }
+}
+
+.scroll-dot {
+  animation: scroll-dot 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes scroll-dot {
+  0% { transform: translateY(0); opacity: 1; }
+  70% { transform: translateY(14px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+
+.tape-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.85);
+}
+
+/* Glare that tracks the cursor on tilt cards. */
+.glare {
+  background: radial-gradient(
+    420px circle at var(--gx, 50%) var(--gy, 50%),
+    rgb(255 255 255 / 0.14),
+    transparent 55%
+  );
+}
+.glare-dark {
+  background: radial-gradient(
+    380px circle at var(--gx, 50%) var(--gy, 50%),
+    rgb(0 100 145 / 0.08),
+    transparent 55%
+  );
+}
+.tilt,
+.tilt-late {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* Quick-access: responsive grid by default… */
+.hscroll-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1.25rem;
+  max-width: 80rem;
+  margin: 3rem auto 0;
+  padding: 0 1rem;
+}
+.hcard {
+  min-height: 19rem;
+}
+/* …and a pinned horizontal gallery when JS enables it on desktop. */
+.hscroll.is-horizontal {
+  display: flex;
+  align-items: center;
+  height: calc(100svh - var(--header-h, 6.25rem));
+  padding: 0;
+}
+.hscroll.is-horizontal .hscroll-inner {
+  width: 100%;
+}
+.hscroll.is-horizontal .hscroll-progress-wrap {
+  display: block;
+}
+.hscroll.is-horizontal .hscroll-track {
+  display: flex;
+  gap: 2rem;
+  width: max-content;
+  max-width: none;
+  margin: 3rem 0 0;
+  padding: 0 12vw 0 max(1.5rem, calc((100vw - 80rem) / 2 + 1.5rem));
+}
+.hscroll.is-horizontal .hcard-wrap {
+  width: 24rem;
+  height: min(26rem, 52svh);
+}
+
+.contest-banner {
+  background-size: 200% 200%;
+  animation: gradient-shift 9s ease infinite;
+}
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain,
+  .scroll-dot,
+  .contest-banner {
+    animation: none;
+  }
+}
+</style>
