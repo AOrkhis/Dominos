@@ -7,8 +7,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 gsap.registerPlugin(ScrollTrigger)
 
-/** `trigger`: the section whose scroll drives the slice-lift animation. */
-const props = defineProps<{ trigger?: HTMLElement | null }>()
+/** `trigger`: the section whose scroll drives the slice-lift animation. `startAt`: performance.now() timestamp to hold the intro until (e.g. after a loader). */
+const props = defineProps<{ trigger?: HTMLElement | null; startAt?: number }>()
 const emit = defineEmits<{ failed: [] }>()
 const host = ref<HTMLDivElement>()
 let dispose: (() => void) | undefined
@@ -236,27 +236,37 @@ onMounted(() => {
       : undefined
 
   const introTweens: gsap.core.Tween[] = []
+  const delay = Math.max(0, ((props.startAt ?? 0) - performance.now()) / 1000)
   if (!reduce) {
     introTweens.push(
-      gsap.to(slices.map((s) => s.intro), { k: 0, duration: 1.8, ease: 'expo.out', stagger: 0.08, delay: 0.15 }),
-      gsap.from(root.rotation, { z: -0.9, duration: 2.2, ease: 'expo.out' }),
-      gsap.from(root.scale, { x: 0.55, y: 0.55, z: 0.55, duration: 2.2, ease: 'expo.out' }),
-      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: 'power2.out' }),
+      gsap.to(slices.map((s) => s.intro), { k: 0, duration: 1.8, ease: 'expo.out', stagger: 0.08, delay: delay + 0.15 }),
+      gsap.from(root.rotation, { z: -0.9, duration: 2.2, ease: 'expo.out', delay }),
+      gsap.from(root.scale, { x: 0.55, y: 0.55, z: 0.55, duration: 2.2, ease: 'expo.out', delay }),
+      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: 'power2.out', delay }),
     )
   }
+
+  // Click: the pizza whips around and its slices burst out, then snap back together.
+  const fx = { spin: 0, burst: 0 }
+  const onClick = () => {
+    if (reduce) return
+    gsap.to(fx, { spin: `+=${Math.PI * 2}`, duration: 1.6, ease: 'expo.out' })
+    gsap.fromTo(fx, { burst: 0 }, { burst: 1, duration: 0.35, ease: 'power3.out', yoyo: true, repeat: 1, repeatDelay: 0.1 })
+  }
+  el.addEventListener('click', onClick)
 
   let time = 0
   const tick = (_t: number, deltaMs: number) => {
     const dt = Math.min(deltaMs, 50) / 1000
     if (!reduce) time += dt
-    spin.rotation.y = time * 0.22 + state.turn * Math.PI * 0.8
+    spin.rotation.y = time * 0.22 + state.turn * Math.PI * 0.8 + fx.spin
     root.rotation.y += (pointer.x * 0.35 - root.rotation.y) * 0.06
     root.rotation.x += (pointer.y * 0.2 - root.rotation.x) * 0.06
     root.position.y = Math.sin(time * 1.2) * 0.08 + state.lift * 0.5
     slices.forEach((s, i) => {
       const hero = i === 0
-      const out = s.intro.k * 5 + state.lift * (hero ? 1.5 : 0.12)
-      s.group.position.set(s.dir.x * out, s.intro.k * 3 + (hero ? state.lift * 1.1 : 0), s.dir.z * out)
+      const out = s.intro.k * 5 + state.lift * (hero ? 1.5 : 0.12) + fx.burst * 0.9
+      s.group.position.set(s.dir.x * out, s.intro.k * 3 + (hero ? state.lift * 1.1 : 0) + fx.burst * (i % 2 ? 0.5 : 0.25), s.dir.z * out)
     })
     dominoes.forEach(({ d, cfg, base }, i) => {
       d.rotation.y += dt * cfg.speed
@@ -286,6 +296,8 @@ onMounted(() => {
     io.disconnect()
     ro.disconnect()
     window.removeEventListener('pointermove', onMove)
+    el.removeEventListener('click', onClick)
+    gsap.killTweensOf(fx)
     scrollTween?.scrollTrigger?.kill()
     scrollTween?.kill()
     introTweens.forEach((t) => t.kill())
@@ -300,5 +312,5 @@ onBeforeUnmount(() => dispose?.())
 </script>
 
 <template>
-  <div ref="host" class="h-full w-full" aria-hidden="true" />
+  <div ref="host" class="h-full w-full cursor-pointer" data-cursor="Spin" aria-hidden="true" />
 </template>
