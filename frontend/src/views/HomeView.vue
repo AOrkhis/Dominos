@@ -204,16 +204,8 @@ const navSections = [
 const activeSection = ref(0)
 const badgeText = "DOMINO'S FRANCHISE MARKETING — QUÉBEC"
 
-// ---------- intro loader (once per session) ----------
-const LOADER_MS = 2600
-const INTRO_KEY = 'sdg_intro_seen'
 const motionOK = () => window.matchMedia('(prefers-reduced-motion: no-preference)').matches
 const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
-const showLoader = ref(motionOK() && !sessionStorage.getItem(INTRO_KEY))
-const loaderPct = ref(0)
-/** performance.now() at which the hero intro may start (after the loader opens). */
-const introAt = performance.now() + (showLoader.value ? LOADER_MS - 500 : 0)
-const introDelay = () => Math.max(0, (introAt - performance.now()) / 1000)
 
 // ---------- counters ----------
 // Tweened 0 → 1 on scroll; the displayed numbers stay reactive to API data.
@@ -228,7 +220,6 @@ const counters = computed(() => [
 // ---------- motion ----------
 const root = ref<HTMLElement>()
 const hero = ref<HTMLElement>()
-const loaderEl = ref<HTMLElement>()
 const webgl = ref(true)
 let ctx: gsap.Context | undefined
 let mm: gsap.MatchMedia | undefined
@@ -259,32 +250,6 @@ function setupLenis() {
     lenis?.destroy()
     lenis = undefined
   }
-}
-
-/** Dominoes topple across the loader, the counter runs to 100, then the panels split open. */
-function playLoader() {
-  const el = loaderEl.value
-  if (!el) return
-  sessionStorage.setItem(INTRO_KEY, '1')
-  lenis?.stop()
-  document.documentElement.style.overflow = 'hidden'
-  const q = gsap.utils.selector(el)
-  const counter = { v: 0 }
-  gsap
-    .timeline({
-      onComplete: () => {
-        document.documentElement.style.overflow = ''
-        lenis?.start()
-        showLoader.value = false
-      },
-    })
-    .from(q('.loader-tile'), { y: -60, autoAlpha: 0, duration: 0.5, stagger: 0.06, ease: 'back.out(2)' })
-    .to(counter, { v: 100, duration: 1.5, ease: 'power2.inOut', onUpdate: () => (loaderPct.value = Math.round(counter.v)) }, 0)
-    .to(q('.loader-tile'), { rotate: 72, duration: 0.35, stagger: 0.09, ease: 'power2.in' }, 0.7)
-    .to(q('.loader-bar'), { scaleX: 1, duration: 1.5, ease: 'power2.inOut' }, 0)
-    .to(q('.loader-center'), { y: -30, autoAlpha: 0, duration: 0.45, ease: 'power2.in' }, 1.65)
-    .to(q('.loader-panel-top'), { yPercent: -100, duration: 0.9, ease: 'expo.inOut' }, 1.75)
-    .to(q('.loader-panel-bottom'), { yPercent: 100, duration: 0.9, ease: 'expo.inOut' }, 1.75)
 }
 
 /** Burst of brand-coloured confetti from (x, y) inside `layer`, driven by Physics2D. */
@@ -394,7 +359,7 @@ function setupMotion() {
       // Hero intro: scrambled badge, masked character reveal, underline draws itself, then the rest cascades in.
       const split = SplitText.create(q('.hero-title'), { type: 'words,chars', mask: 'words' })
       gsap
-        .timeline({ defaults: { ease: 'expo.out' }, delay: introDelay() })
+        .timeline({ defaults: { ease: 'expo.out' } })
         .from(split.chars, { yPercent: 115, rotate: 6, duration: 1.1, stagger: 0.016 })
         .from(q('.hero-fade'), { y: 28, autoAlpha: 0, duration: 0.9, stagger: 0.08 }, '-=0.8')
         .to(q('.hero-badge'), { duration: 1.4, scrambleText: { text: badgeText, chars: 'upperCase', speed: 0.5, revealDelay: 0.2 }, ease: 'none' }, '<')
@@ -826,7 +791,6 @@ function setupLateMotion() {
 onMounted(async () => {
   const loads = Promise.allSettled([loadCurrentContest(), loadCalendarEvents(), loadLastContest()])
   setupLenis()
-  if (showLoader.value) playLoader()
   // Wait for webfonts so SplitText measures the real glyphs.
   await document.fonts.ready
   if (unmounted) return
@@ -838,7 +802,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   unmounted = true
-  document.documentElement.style.overflow = ''
   ctx?.revert()
   mm?.revert()
   stopLenis?.()
@@ -847,29 +810,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="relative">
-    <!-- ==================== INTRO LOADER ==================== -->
-    <div v-if="showLoader" ref="loaderEl" class="fixed inset-0 z-[95]" aria-hidden="true">
-      <div class="loader-panel-top absolute inset-x-0 top-0 h-1/2 bg-brand-950" />
-      <div class="loader-panel-bottom absolute inset-x-0 bottom-0 h-1/2 bg-brand-950" />
-      <div class="loader-center absolute inset-0 flex flex-col items-center justify-center gap-8 text-white">
-        <div class="flex items-end gap-3">
-          <span
-            v-for="n in 6"
-            :key="n"
-            class="loader-tile block h-14 w-7 origin-bottom-right rounded-md shadow-lg"
-            :class="n % 2 ? 'bg-accent-500' : 'bg-brand-500'"
-          />
-        </div>
-        <p class="font-display text-7xl font-black tracking-tighter tabular-nums sm:text-8xl">
-          {{ loaderPct }}<span class="text-accent-500">%</span>
-        </p>
-        <div class="h-px w-56 overflow-hidden bg-white/15">
-          <div class="loader-bar h-full w-full origin-left scale-x-0 bg-gradient-to-r from-brand-400 via-accent-500 to-gold-400" />
-        </div>
-        <p class="text-[10px] font-bold tracking-[0.4em] text-brand-300 uppercase">SDGroup Marketing</p>
-      </div>
-    </div>
-
     <CustomCursor />
 
     <!-- Reading progress -->
@@ -929,7 +869,7 @@ onBeforeUnmount(() => {
 
       <!-- 3D pizza -->
       <div class="absolute inset-x-0 bottom-0 h-[48%] lg:inset-y-0 lg:left-[38%] lg:h-auto">
-        <PizzaScene v-if="webgl" :trigger="hero" :start-at="introAt" @failed="webgl = false" />
+        <PizzaScene v-if="webgl" :trigger="hero" @failed="webgl = false" />
         <div v-else class="flex h-full items-center justify-center">
           <DominoLogo class="h-56 w-56 drop-shadow-2xl" />
         </div>

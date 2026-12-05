@@ -7,8 +7,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 gsap.registerPlugin(ScrollTrigger)
 
-/** `trigger`: the section whose scroll drives the slice-lift animation. `startAt`: performance.now() timestamp to hold the intro until (e.g. after a loader). */
-const props = defineProps<{ trigger?: HTMLElement | null; startAt?: number }>()
+/** `trigger`: the section whose scroll drives the slice-lift animation. */
+const props = defineProps<{ trigger?: HTMLElement | null }>()
 const emit = defineEmits<{ failed: [] }>()
 const host = ref<HTMLDivElement>()
 let dispose: (() => void) | undefined
@@ -236,13 +236,12 @@ onMounted(() => {
       : undefined
 
   const introTweens: gsap.core.Tween[] = []
-  const delay = Math.max(0, ((props.startAt ?? 0) - performance.now()) / 1000)
   if (!reduce) {
     introTweens.push(
-      gsap.to(slices.map((s) => s.intro), { k: 0, duration: 1.8, ease: 'expo.out', stagger: 0.08, delay: delay + 0.15 }),
-      gsap.from(root.rotation, { z: -0.9, duration: 2.2, ease: 'expo.out', delay }),
-      gsap.from(root.scale, { x: 0.55, y: 0.55, z: 0.55, duration: 2.2, ease: 'expo.out', delay }),
-      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: 'power2.out', delay }),
+      gsap.to(slices.map((s) => s.intro), { k: 0, duration: 1.8, ease: 'expo.out', stagger: 0.08, delay: 0.15 }),
+      gsap.from(root.rotation, { z: -0.9, duration: 2.2, ease: 'expo.out' }),
+      gsap.from(root.scale, { x: 0.55, y: 0.55, z: 0.55, duration: 2.2, ease: 'expo.out' }),
+      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: 'power2.out' }),
     )
   }
 
