@@ -86,6 +86,14 @@ export class ContestsService {
     return contest;
   }
 
+  private validateDates(body: ContestBody) {
+    for (const key of ['startDate', 'endDate'] as const) {
+      const value = body[key];
+      if (value !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(value))
+        throw new BadRequestException(`${key} must be a YYYY-MM-DD date`);
+    }
+  }
+
   private async validateWinnerStores(body: ContestBody) {
     const ids = [
       body.winner1StoreId,
@@ -108,6 +116,7 @@ export class ContestsService {
         throw new BadRequestException(`${key} is required`);
       }
     }
+    this.validateDates(body);
     if (body.startDate! > body.endDate!) {
       throw new BadRequestException('endDate must be on or after startDate');
     }
@@ -138,6 +147,7 @@ export class ContestsService {
       where: { id },
     });
     if (!contest) throw new NotFoundException(`Contest ${id} not found`);
+    this.validateDates(body);
     await this.validateWinnerStores(body);
     for (const key of [
       'winner1StoreId',

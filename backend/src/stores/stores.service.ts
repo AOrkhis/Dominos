@@ -71,11 +71,9 @@ export class StoresService implements OnApplicationBootstrap {
     });
   }
 
+  /** Public route — never include assignments: that would leak staff accounts. */
   async findOne(id: number): Promise<Store> {
-    const store = await this.stores.findOne({
-      where: { id },
-      relations: { assignments: { user: true } },
-    });
+    const store = await this.stores.findOne({ where: { id } });
     if (!store) throw new NotFoundException(`Store ${id} not found`);
     return store;
   }

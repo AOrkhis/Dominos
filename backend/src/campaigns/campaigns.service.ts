@@ -44,6 +44,11 @@ export class CampaignsService implements OnApplicationBootstrap {
       if (!TYPES.includes(type))
         throw new BadRequestException(`type must be one of: ${TYPES.join(', ')}`);
     }
+    for (const key of ['startDate', 'endDate'] as const) {
+      const value = body[key];
+      if (value !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(value))
+        throw new BadRequestException(`${key} must be a YYYY-MM-DD date`);
+    }
     const start = body.startDate;
     const end = body.endDate;
     if ((!partial || start !== undefined || end !== undefined) && start && end && end < start)

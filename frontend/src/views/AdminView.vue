@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
+import StoresOverview from '@/components/admin/StoresOverview.vue'
 import { useAuth } from '@/lib/auth'
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api'
 import { campaignTypes, type CampaignType } from '@/data/campaigns'
@@ -42,13 +43,14 @@ interface ApiContest {
 }
 
 // ---------- shared state ----------
-type Tab = 'people' | 'stores' | 'requests' | 'calendar' | 'materials' | 'contest'
-const tab = ref<Tab>('people')
+type Tab = 'overview' | 'people' | 'stores' | 'requests' | 'calendar' | 'materials' | 'contest'
+const tab = ref<Tab>('overview')
 const isSupervisor = computed(() => user.value?.role === 'supervisor')
 const isViewer = computed(() => user.value?.role === 'user')
 const canManage = computed(() => ['admin', 'super_admin'].includes(user.value?.role ?? ''))
 const tabs = computed(() => {
   const all: { id: Tab; label: string; icon: string; badge?: number }[] = [
+    { id: 'overview', label: 'Overview', icon: 'grid' },
     { id: 'people', label: 'People', icon: 'users' },
     { id: 'stores', label: 'Stores', icon: 'store' },
     { id: 'requests', label: isViewer.value ? "My store's requests" : 'Requests', icon: 'inbox', badge: openCount.value },
@@ -59,7 +61,7 @@ const tabs = computed(() => {
   // Users only watch their store's requests; supervisors also manage people.
   if (isViewer.value) return all.filter((t) => t.id === 'requests')
   if (isSupervisor.value)
-    return all.filter((t) => t.id === 'people' || t.id === 'requests')
+    return all.filter((t) => t.id === 'overview' || t.id === 'people' || t.id === 'requests')
   return all
 })
 const activeTab = computed(() =>
@@ -298,13 +300,16 @@ const assignPick = reactive<Record<string, number | ''>>({})
 async function assign(u: ApiUser) {
   const storeId = assignPick[u.id]
   if (!storeId) return
+  await assignTo(u.id, storeId)
+  assignPick[u.id] = ''
+}
+
+async function assignTo(userId: string, storeId: number) {
+  const u = users.value.find((x) => x.id === userId)
+  if (!u) return
   try {
-    const a = await apiPost<{ id: string; store: ApiStore }>('/assignments', {
-      userId: u.id,
-      storeId,
-    })
+    const a = await apiPost<{ id: string; store: ApiStore }>('/assignments', { userId, storeId })
     u.assignments.push({ id: a.id, store: a.store })
-    assignPick[u.id] = ''
     flash(`Store ${storeId} assigned to ${u.name}`)
   } catch (e) {
     fail(e)
@@ -319,6 +324,23 @@ async function unassign(u: ApiUser, a: ApiAssignment) {
   } catch (e) {
     fail(e)
   }
+}
+
+function unassignById(userId: string, assignmentId: string) {
+  const u = users.value.find((x) => x.id === userId)
+  const a = u?.assignments.find((x) => x.id === assignmentId)
+  if (u && a) void unassign(u, a)
+}
+
+// Cross-tab jumps from the Overview.
+function viewPerson(target: ApiUser) {
+  tab.value = 'people'
+  search.value = target.name
+  roleFilter.value = 'all'
+}
+function viewRequestsOf(storeId: number) {
+  tab.value = 'requests'
+  requestStoreFilter.value = String(storeId)
 }
 
 const assignable = (u: ApiUser) =>
@@ -768,7 +790,8 @@ const confirmBtn = (key: string) =>
         ]"
         @click="tab = t.id"
       >
-        <svg v-if="t.icon === 'users'" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <svg v-if="t.icon === 'grid'" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <svg v-else-if="t.icon === 'users'" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <svg v-else-if="t.icon === 'inbox'" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
         <svg v-else-if="t.icon === 'store'" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18l-1.5-6h-15z"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></svg>
         <svg v-else-if="t.icon === 'calendar'" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
@@ -785,6 +808,20 @@ const confirmBtn = (key: string) =>
     </div>
 
     <p v-if="loading" class="mt-14 text-center text-sm text-slate-500">Loading dashboard…</p>
+
+    <!-- ==================== OVERVIEW ==================== -->
+    <div v-else-if="activeTab === 'overview' && !isViewer" class="mt-8">
+      <StoresOverview
+        :stores="stores"
+        :users="users"
+        :requests="requests"
+        :can-manage="canManage"
+        @assign="assignTo"
+        @unassign="unassignById"
+        @view-person="viewPerson"
+        @view-requests="viewRequestsOf"
+      />
+    </div>
 
     <!-- ==================== PEOPLE ==================== -->
     <div v-else-if="activeTab === 'people'" class="mt-8 space-y-5">

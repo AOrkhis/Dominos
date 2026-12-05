@@ -1,5 +1,5 @@
 import { computed, reactive } from 'vue'
-import { apiPost, AUTH_STORAGE_KEY } from './api'
+import { apiPost, AUTH_EXPIRED_EVENT, AUTH_STORAGE_KEY } from './api'
 
 export interface AuthUser {
   id: string
@@ -16,6 +16,11 @@ interface Stored {
 
 const state = reactive<{ auth: Stored | null }>({
   auth: JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) ?? 'null'),
+})
+
+// api.ts clears storage and fires this when the session can no longer refresh.
+window.addEventListener(AUTH_EXPIRED_EVENT, () => {
+  state.auth = null
 })
 
 export function useAuth() {

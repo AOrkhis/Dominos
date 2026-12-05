@@ -187,6 +187,7 @@ export class UsersService implements OnApplicationBootstrap {
         throw new BadRequestException('password must be at least 8 characters');
       user.passwordHash = await this.passwordHasher.hash(body.password);
     }
+    const roleChanged = body.role !== undefined && body.role !== user.role;
     if (body.role !== undefined) {
       const role = body.role as UserRole;
       if (!ROLES.includes(role))
@@ -201,7 +202,21 @@ export class UsersService implements OnApplicationBootstrap {
       user.isActive = body.isActive;
     }
     try {
-      await this.users.save(user);
+      await this.dataSource.transaction(async (manager) => {
+        // A role change can invalidate existing assignments:
+        // user → keep at most the earliest; admin roles → none are allowed.
+        if (roleChanged) {
+          const rows = await manager.find(StoreAssignment, {
+            where: { userId: user.id },
+            order: { createdAt: 'ASC' },
+          });
+          const keep = user.role === UserRole.USER ? rows.slice(0, 1) : user.role === UserRole.SUPERVISOR ? rows : [];
+          const drop = rows.filter((row) => !keep.includes(row));
+          if (drop.length)
+            await manager.delete(StoreAssignment, { id: In(drop.map((row) => row.id)) });
+        }
+        await manager.save(user);
+      });
     } catch (e) {
       if (e instanceof QueryFailedError && e.message.includes('Duplicate'))
         throw new ConflictException('email is already registered');

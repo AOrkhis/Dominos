@@ -13,6 +13,16 @@ describe('UsersService account updates', () => {
     delete: vi.fn(),
   };
   const passwordHasher = { hash: vi.fn() };
+  // Runs the transaction callback with a manager backed by the same repo mocks.
+  const dataSource = {
+    transaction: vi.fn(async (work: (m: unknown) => Promise<unknown>) =>
+      work({
+        find: vi.fn(async () => []),
+        save: (u: User) => usersRepo.save(u),
+        delete: vi.fn(),
+      }),
+    ),
+  };
   let service: UsersService;
 
   beforeEach(() => {
@@ -46,7 +56,7 @@ describe('UsersService account updates', () => {
     passwordHasher.hash.mockResolvedValue('hashed-password');
     service = new UsersService(
       usersRepo as unknown as Repository<User>,
-      {} as DataSource,
+      dataSource as unknown as DataSource,
       passwordHasher as unknown as PasswordHasher,
       {} as ConfigService,
     );
