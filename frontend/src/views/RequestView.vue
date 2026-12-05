@@ -47,6 +47,8 @@ onMounted(async () => {
   try {
     const apiStores = await apiGet<{ id: number; name: string; region: string }[]>('/stores/mine')
     stores.value = apiStores.map((s) => ({ id: s.id, city: s.name, region: s.region }))
+    // A user account has exactly one store — pre-select it.
+    if (apiStores.length === 1) form.storeId = String(apiStores[0]!.id)
   } catch (error) {
     stores.value = []
     storeLoadError.value = error instanceof Error ? error.message : 'Unable to load assigned stores.'
