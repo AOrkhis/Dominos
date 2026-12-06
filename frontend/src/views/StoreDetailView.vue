@@ -136,18 +136,21 @@ const kpis = computed(() =>
           <div
             v-for="(sale, i) in series"
             :key="i"
-            class="group flex flex-1 flex-col items-center gap-2"
+            class="group flex h-full flex-1 flex-col items-center gap-2"
           >
             <span class="text-[10px] font-bold text-slate-500 opacity-0 transition group-hover:opacity-100">
               ${{ (sale / 1000).toFixed(1) }}k
             </span>
-            <div
-              :class="[
-                'w-full rounded-t-lg transition group-hover:opacity-80',
-                i === series.length - 1 ? 'bg-accent-500' : 'bg-brand-600',
-              ]"
-              :style="{ height: `${(sale / maxSale) * 100}%` }"
-            />
+            <!-- Bars need a definite-height track: % heights resolve against it. -->
+            <div class="flex w-full flex-1 items-end">
+              <div
+                :class="[
+                  'w-full rounded-t-lg transition group-hover:opacity-80',
+                  i === series.length - 1 ? 'bg-accent-500' : 'bg-brand-600',
+                ]"
+                :style="{ height: `${(sale / maxSale) * 100}%` }"
+              />
+            </div>
             <span class="text-[10px] font-medium text-slate-400">
               {{ i === series.length - 1 ? 'Now' : `W-${series.length - 1 - i}` }}
             </span>

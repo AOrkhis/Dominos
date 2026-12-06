@@ -758,7 +758,7 @@ const confirmBtn = (key: string) =>
 <template>
   <PageHeader
     eyebrow="Dashboard"
-    title="Administration"
+    :title="isViewer ? 'My Store' : isSupervisor ? 'My Stores' : 'Administration'"
     :description="`Signed in as ${user?.name} — ${roleLabels[user?.role ?? ''] ?? ''}.`"
   />
 
