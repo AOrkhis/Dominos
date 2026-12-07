@@ -13,6 +13,7 @@ import {
 } from '@nestjs/authentication';
 import { CredentialsService } from './credentials.service.js';
 import { User } from '../users/user.entity.js';
+import { SESSION_POLICY } from './session-policy.js';
 
 @Controller('auth')
 export class AuthController {
@@ -32,6 +33,7 @@ export class AuthController {
     const tokens = await this.tokens.issue(user.id, { method: 'password' });
     return {
       ...tokens,
+      session: SESSION_POLICY,
       user: {
         id: user.id,
         name: user.name,

@@ -7,6 +7,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AssignmentsModule } from './assignments/assignments.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { SESSION_IDLE, SESSION_MAX } from './auth/session-policy.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
 import { ContestsModule } from './contests/contests.module.js';
 import { MaterialsModule } from './materials/materials.module.js';
@@ -46,6 +47,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         key: process.env.JWT_SECRET!,
         ttl: '15m',
       },
+      refreshToken: { ttl: SESSION_IDLE, absoluteTtl: SESSION_MAX },
     }),
     AuthModule,
     UsersModule,

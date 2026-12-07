@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import { useAuth } from '@/lib/auth'
+import { AUTH_EXPIRED_EVENT, endSession } from '@/lib/api'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -62,9 +63,23 @@ const router = createRouter({
 router.beforeEach((to) => {
   const roles = to.meta.roles as string[] | undefined
   if (!roles) return true
-  const { user } = useAuth()
-  if (!user.value) return { path: '/login', query: { redirect: to.fullPath } }
+  const { user, sessionLive, consumeExpired } = useAuth()
+  if (user.value && !sessionLive()) endSession('expired')
+  if (!user.value)
+    return {
+      path: '/login',
+      query: { redirect: to.fullPath, ...(consumeExpired() && { expired: '1' }) },
+    }
   return roles.includes(user.value.role) || { path: '/' }
+})
+
+// A session that ends on its own takes the user off pages that need it.
+window.addEventListener(AUTH_EXPIRED_EVENT, () => {
+  const current = router.currentRoute.value
+  if (current.meta.roles) {
+    useAuth().consumeExpired()
+    void router.replace({ path: '/login', query: { redirect: current.fullPath, expired: '1' } })
+  }
 })
 
 export default router

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DominoLogo from '@/components/DominoLogo.vue'
 import { useAuth } from '@/lib/auth'
@@ -12,6 +12,7 @@ const email = ref('')
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
+const expired = computed(() => route.query.expired === '1')
 
 const submit = async () => {
   error.value = ''
@@ -49,6 +50,12 @@ const submit = async () => {
         </div>
 
         <form class="mt-8 space-y-5" @submit.prevent="submit">
+          <div
+            v-if="expired && !error"
+            class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800"
+          >
+            Your session expired. Please sign in again.
+          </div>
           <div v-if="error" class="rounded-xl border border-accent-500/30 bg-accent-50 px-4 py-3 text-sm font-semibold text-accent-600">
             {{ error }}
           </div>
