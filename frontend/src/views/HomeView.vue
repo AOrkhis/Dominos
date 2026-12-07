@@ -12,7 +12,6 @@ import { ScrollToPlugin } from 'gsap/ScrollToPlugin'
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import DominoLogo from '@/components/DominoLogo.vue'
-import CustomCursor from '@/components/home/CustomCursor.vue'
 import { apiGet, apiGetNullable } from '@/lib/api'
 
 gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin, DrawSVGPlugin, MotionPathPlugin, Physics2DPlugin, ScrollToPlugin)
@@ -810,7 +809,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="relative">
-    <CustomCursor />
 
     <!-- Reading progress -->
     <div class="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px]">
@@ -1070,7 +1068,6 @@ onBeforeUnmount(() => {
           <div v-for="(s, i) in sections" :key="s.title" class="hcard-wrap">
             <RouterLink
               :to="s.to"
-              data-cursor="Open"
               class="hcard tilt group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-7 backdrop-blur-sm transition-colors hover:border-white/25 hover:bg-white/[0.07]"
             >
               <span class="glare pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
@@ -1239,7 +1236,7 @@ onBeforeUnmount(() => {
             :key="`${event.title}-${event.startDate}`"
             class="event-card"
           >
-            <div data-cursor="View" class="tilt-late group relative h-full overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-shadow hover:shadow-2xl">
+            <div class="tilt-late group relative h-full overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-shadow hover:shadow-2xl">
               <span class="glare glare-dark pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
               <div class="flex items-center justify-between">
                 <p class="text-xs font-bold tracking-wider text-brand-600 uppercase">Event {{ index + 1 }}</p>
@@ -1263,7 +1260,6 @@ onBeforeUnmount(() => {
         <RouterLink
           v-if="contest"
           to="/contest"
-          data-cursor="Rank"
           class="contest-banner group relative block bg-gradient-to-r from-accent-700 via-accent-500 to-rose-500 p-10 shadow-2xl shadow-accent-500/25 sm:p-16"
         >
           <div

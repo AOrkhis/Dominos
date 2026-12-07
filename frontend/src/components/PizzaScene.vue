@@ -311,5 +311,5 @@ onBeforeUnmount(() => dispose?.())
 </script>
 
 <template>
-  <div ref="host" class="h-full w-full cursor-pointer" data-cursor="Spin" aria-hidden="true" />
+  <div ref="host" class="h-full w-full cursor-pointer" aria-hidden="true" />
 </template>
