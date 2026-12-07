@@ -5,6 +5,7 @@ import { Store } from '../stores/store.entity.js';
 import { User, UserRole } from '../users/user.entity.js';
 import { MarketingRequest } from './marketing-request.entity.js';
 import { RequestsService } from './requests.service.js';
+import type { RequestNotifier } from './request-notifier.service.js';
 
 describe('RequestsService', () => {
   const requestRepo = {
@@ -13,6 +14,7 @@ describe('RequestsService', () => {
   };
   const storeRepo = { findOne: vi.fn() };
   const assignmentRepo = { count: vi.fn() };
+  const notifier = { notify: vi.fn().mockResolvedValue(undefined) };
   let service: RequestsService;
 
   beforeEach(() => {
@@ -21,6 +23,7 @@ describe('RequestsService', () => {
       requestRepo as unknown as Repository<MarketingRequest>,
       storeRepo as unknown as Repository<Store>,
       assignmentRepo as unknown as Repository<StoreAssignment>,
+      notifier as unknown as RequestNotifier,
     );
     storeRepo.findOne.mockResolvedValue({ id: 10600 });
     assignmentRepo.count.mockResolvedValue(0);
@@ -50,6 +53,16 @@ describe('RequestsService', () => {
       where: { userId: user.id, storeId: body.storeId },
     });
     expect(requestRepo.save).toHaveBeenCalled();
+    expect(notifier.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ storeId: 10600, items: ['Poster'] }),
+      { id: 10600 },
+      user,
+    );
+  });
+
+  it('sends no notification for a refused request', async () => {
+    await expect(service.create(body, user)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(notifier.notify).not.toHaveBeenCalled();
   });
 
   it('allows admins to request for any store', async () => {

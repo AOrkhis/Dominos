@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MailModule } from '@nestjs/mail';
 import { createObserveModule } from '@nestjs/observe';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
@@ -10,6 +11,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { SESSION_IDLE, SESSION_MAX } from './auth/session-policy.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
 import { ContestsModule } from './contests/contests.module.js';
+import { mailOptions } from './mail/mail.config.js';
 import { MaterialsModule } from './materials/materials.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { StoresModule } from './stores/stores.module.js';
@@ -49,6 +51,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       },
       refreshToken: { ttl: SESSION_IDLE, absoluteTtl: SESSION_MAX },
     }),
+    MailModule.forRootAsync({ inject: [ConfigService], useFactory: mailOptions }),
     AuthModule,
     UsersModule,
     StoresModule,

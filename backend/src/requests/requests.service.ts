@@ -10,6 +10,7 @@ import { MarketingRequest, RequestStatus } from './marketing-request.entity.js';
 import { Store } from '../stores/store.entity.js';
 import { StoreAssignment } from '../assignments/store-assignment.entity.js';
 import { User, UserRole } from '../users/user.entity.js';
+import { RequestNotifier } from './request-notifier.service.js';
 
 const STATUSES = Object.values(RequestStatus);
 
@@ -29,6 +30,7 @@ export class RequestsService {
     @InjectRepository(Store) private readonly stores: Repository<Store>,
     @InjectRepository(StoreAssignment)
     private readonly assignments: Repository<StoreAssignment>,
+    private readonly notifier: RequestNotifier,
   ) {}
 
   /** Store ids the caller is assigned to. */
@@ -73,7 +75,7 @@ export class RequestsService {
       if (!assigned)
         throw new ForbiddenException('You can only request materials for your assigned stores');
     }
-    return this.requests.save(
+    const saved = await this.requests.save(
       this.requests.create({
         storeId: store.id,
         contact: body.contact?.trim() || null,
@@ -82,6 +84,9 @@ export class RequestsService {
         notes: body.notes?.trim() || null,
       }),
     );
+    // Not awaited: the store gets its confirmation without waiting on the mail provider.
+    void this.notifier.notify(saved, store, caller);
+    return saved;
   }
 
   async setStatus(id: string, status: string, caller: User): Promise<MarketingRequest> {
