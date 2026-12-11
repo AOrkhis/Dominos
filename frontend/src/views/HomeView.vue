@@ -2,7 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import DominoLogo from '@/components/DominoLogo.vue'
+import { campaignTypes, type CampaignType } from '@/data/campaigns'
+import { materialCategories } from '@/data/materials'
 import { apiGet, apiGetNullable } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
+
+const { isLoggedIn } = useAuth()
 
 interface HomeContest {
   title: string
@@ -18,6 +23,7 @@ interface HomeCampaign {
   title: string
   startDate: string
   endDate: string
+  type?: string
 }
 
 interface CompletedContest {
@@ -85,10 +91,24 @@ async function loadLastContest() {
   }
 }
 
+const materialCounts = ref<Record<string, number> | null>(null)
+async function loadMaterials() {
+  try {
+    const items = await apiGet<{ category: string }[]>('/materials')
+    materialCounts.value = items.reduce<Record<string, number>>((acc, m) => {
+      acc[m.category] = (acc[m.category] ?? 0) + 1
+      return acc
+    }, {})
+  } catch {
+    // Keep the bundled catalog counts.
+  }
+}
+
 onMounted(() => {
   void loadCurrentContest()
   void loadCalendarEvents()
   void loadLastContest()
+  void loadMaterials()
 })
 
 // ---------- hero cards (live data) ----------
@@ -105,6 +125,34 @@ const contestDays = computed(() => {
 })
 const leader = computed(() =>
   [...(contest.value?.entries ?? [])].sort((a, b) => b.qualifyingOrders - a.qualifyingOrders)[0] ?? null,
+)
+
+const topEntries = computed(() =>
+  [...(contest.value?.entries ?? [])].sort((a, b) => b.qualifyingOrders - a.qualifyingOrders).slice(0, 3),
+)
+const medals = ['bg-gold-400 text-white', 'bg-slate-300 text-slate-700', 'bg-amber-700 text-white']
+// Podium order: 2nd, 1st, 3rd, with the winner's column tallest.
+const podium = computed(() => {
+  const c = lastContest.value
+  if (!c) return []
+  return [
+    { place: '2nd', storeId: c.winner2StoreId, bar: 'h-24 bg-slate-200', text: 'text-slate-700' },
+    { place: '1st', storeId: c.winner1StoreId, bar: 'h-32 bg-gold-400', text: 'text-white' },
+    { place: '3rd', storeId: c.winner3StoreId, bar: 'h-20 bg-amber-700/80', text: 'text-white' },
+  ]
+})
+
+const typeMeta = (type?: string) =>
+  type && type in campaignTypes ? campaignTypes[type as CampaignType] : null
+const monthShort = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString('en-CA', { month: 'short' }).replace('.', '')
+const dayOf = (date: string) => Number(date.slice(8, 10))
+
+const categories = computed(() =>
+  materialCategories.map((cat) => ({
+    ...cat,
+    count: materialCounts.value?.[cat.slug] ?? cat.items.length,
+  })),
 )
 
 const topics = [
@@ -133,42 +181,54 @@ const sections = [
     title: 'Marketing Calendar',
     text: 'Every national offer, digital push, fundraiser week and install window — planned ahead.',
     icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z',
-    color: 'bg-brand-600',
+    tint: 'bg-brand-50 text-brand-600',
+    cta: 'Open the calendar',
+    auth: false,
   },
   {
     to: '/stores',
     title: 'Store Report',
-    text: "Quick access to your store's sales, orders and upsell performance. Pick your store number.",
+    text: "Sales, orders and upsell performance for your store. Pick your store number.",
     icon: 'M3 3v18h18M9 17V9m4 8v-5m4 5V6',
-    color: 'bg-violet-600',
+    tint: 'bg-violet-50 text-violet-600',
+    cta: 'See my store',
+    auth: true,
   },
   {
     to: '/materials',
     title: 'Marketing Material',
     text: 'Posters, flags, box toppers, menus, coupon sheets — the full catalog, by category.',
     icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
-    color: 'bg-amber-500',
+    tint: 'bg-amber-50 text-amber-600',
+    cta: 'Browse the catalog',
+    auth: false,
   },
   {
     to: '/request',
     title: 'Marketing Requests',
     text: 'Need something created? Send a request and the team turns it around for your store.',
     icon: 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8',
-    color: 'bg-accent-500',
+    tint: 'bg-accent-50 text-accent-600',
+    cta: 'Send a request',
+    auth: true,
   },
   {
     to: '/contest',
     title: 'Upsell Contest',
     text: 'Live leaderboard, prizes and standings. See where your store ranks this month.',
     icon: 'M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0V4zm10 1h3a2 2 0 0 1-2 4h-1M7 5H4a2 2 0 0 0 2 4h1',
-    color: 'bg-gold-500',
+    tint: 'bg-gold-400/15 text-gold-500',
+    cta: 'View the leaderboard',
+    auth: false,
   },
   {
-    to: '/request',
-    title: 'Talk to the Team',
-    text: "Social media, loyalty, print runs, community events — if you can dream it, we'll make it.",
-    icon: 'M8 12h8m-8 4h5M21 12a9 9 0 1 1-4.5-7.8L21 3l-.8 4.2A8.96 8.96 0 0 1 21 12z',
-    color: 'bg-emerald-600',
+    to: '/admin',
+    title: 'My Dashboard',
+    text: 'Your stores, your team and every request in one place — scoped to what your role can see.',
+    icon: 'M4 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5zm10 0a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5zM4 15a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4zm10-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-7z',
+    tint: 'bg-emerald-50 text-emerald-600',
+    cta: 'Open my dashboard',
+    auth: true,
   },
 ]
 
@@ -177,16 +237,19 @@ const steps = [
     n: '1',
     title: 'Browse the catalog',
     text: 'Check the materials page for ideas — signage, upsell tools, LSM print, online campaigns.',
+    icon: 'M4 6h16M4 12h16M4 18h10',
   },
   {
     n: '2',
     title: 'Send a request',
     text: 'One form, your store number, the items you need. Takes two minutes.',
+    icon: 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8',
   },
   {
     n: '3',
     title: 'We produce & ship',
     text: 'The marketing team designs, prints and ships straight to your store.',
+    icon: 'M1 3h15v13H1zM16 8h4l3 3v5h-7V8zM5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zm13 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   },
 ]
 </script>
@@ -312,180 +375,337 @@ const steps = [
 
   <!-- ==================== WHAT WE COVER ==================== -->
   <section class="border-b border-slate-200 bg-white" aria-label="What we cover">
-    <div class="mx-auto flex max-w-7xl flex-wrap justify-center gap-2 px-4 py-6 sm:px-6">
-      <span
-        v-for="topic in topics"
-        :key="topic"
-        class="rounded-full bg-slate-100 px-4 py-1.5 text-sm font-semibold text-slate-600"
-      >
-        {{ topic }}
-      </span>
+    <div class="mx-auto max-w-7xl px-4 py-5 text-center sm:px-6">
+      <p class="text-[11px] font-bold tracking-[0.25em] text-slate-400 uppercase">What we cover</p>
+      <ul class="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13px] font-semibold text-slate-600">
+        <li v-for="topic in topics" :key="topic" class="flex items-center gap-2">
+          <span class="h-1.5 w-1.5 rounded-full bg-accent-500" />{{ topic }}
+        </li>
+      </ul>
     </div>
   </section>
 
   <!-- ==================== QUICK ACCESS ==================== -->
-  <section class="bg-slate-50">
-    <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
-      <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Quick Access</p>
-      <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-        Jump straight to what you need
-      </h2>
-      <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <RouterLink
-          v-for="s in sections"
-          :key="s.title"
-          :to="s.to"
-          class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 hover:border-brand-400"
-        >
-          <span :class="['inline-flex h-12 w-12 items-center justify-center rounded-xl text-white', s.color]">
+  <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+    <div class="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+      <div>
+        <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Quick access</p>
+        <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+          Jump straight to what you need
+        </h2>
+      </div>
+      <p class="max-w-md text-slate-600">
+        Six tools, one login. Pages marked <span class="font-semibold text-slate-800">Sign in</span> are
+        for franchise staff and only show your own stores.
+      </p>
+    </div>
+
+    <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <RouterLink
+        v-for="s in sections"
+        :key="s.title"
+        :to="s.to"
+        class="group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:border-brand-300 hover:shadow-md"
+      >
+        <div class="flex items-start justify-between">
+          <span :class="['inline-flex h-12 w-12 items-center justify-center rounded-xl', s.tint]">
             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path :d="s.icon" />
             </svg>
           </span>
-          <h3 class="font-display mt-5 text-lg font-bold text-slate-900">{{ s.title }}</h3>
-          <p class="mt-2 flex-1 text-sm leading-relaxed text-slate-600">{{ s.text }}</p>
-          <span class="mt-4 text-sm font-bold text-brand-600">Open →</span>
+          <span
+            v-if="s.auth && !isLoggedIn"
+            class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500"
+          >
+            Sign in
+          </span>
+        </div>
+        <h3 class="font-display mt-5 text-lg font-bold text-slate-900">{{ s.title }}</h3>
+        <p class="mt-2 flex-1 text-sm leading-relaxed text-slate-600">{{ s.text }}</p>
+        <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-brand-600 group-hover:text-brand-800">
+          {{ s.cta }}
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+        </span>
+      </RouterLink>
+    </div>
+  </section>
+
+  <!-- ==================== MATERIAL CATEGORIES ==================== -->
+  <section class="bg-slate-100/70">
+    <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">The catalog</p>
+          <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            Browse marketing material by category
+          </h2>
+          <p class="mt-2 text-slate-600">Every item shows its typical lead time, and can be requested in one click.</p>
+        </div>
+        <RouterLink to="/materials" class="text-sm font-bold text-brand-600 hover:text-brand-800">
+          See the full catalog →
+        </RouterLink>
+      </div>
+
+      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <RouterLink
+          v-for="cat in categories"
+          :key="cat.slug"
+          to="/materials"
+          :class="['relative overflow-hidden rounded-2xl bg-gradient-to-br p-6 text-white shadow-sm hover:shadow-lg', cat.gradient]"
+        >
+          <div
+            class="absolute inset-0 opacity-15"
+            :style="{
+              backgroundImage: 'radial-gradient(circle at 1px 1px, white 1.2px, transparent 0)',
+              backgroundSize: '20px 20px',
+            }"
+          />
+          <div class="relative flex h-full flex-col">
+            <div class="flex items-start justify-between gap-3">
+              <h3 class="font-display text-2xl font-extrabold">{{ cat.name }}</h3>
+              <span class="rounded-full bg-white/20 px-2.5 py-1 text-xs font-bold whitespace-nowrap">
+                {{ cat.count }} item{{ cat.count === 1 ? '' : 's' }}
+              </span>
+            </div>
+            <p class="mt-1 text-xs font-bold tracking-wider text-white/80 uppercase">{{ cat.tagline }}</p>
+            <p class="mt-3 text-sm leading-relaxed text-white/90">{{ cat.description }}</p>
+          </div>
         </RouterLink>
       </div>
     </div>
   </section>
 
   <!-- ==================== HOW IT WORKS ==================== -->
-  <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
-    <div class="flex flex-wrap items-end justify-between gap-6">
-      <div class="max-w-2xl">
-        <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">How it works</p>
-        <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-          From idea to in-store, in three steps
-        </h2>
-        <p class="mt-3 leading-relaxed text-slate-600">
-          See the marketing material page for ideas, then make a request — the team handles design,
-          print and shipping.
+  <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+    <div class="text-center">
+      <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">How it works</p>
+      <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+        From idea to in-store, in three steps
+      </h2>
+      <p class="mx-auto mt-3 max-w-2xl text-slate-600">
+        The marketing team handles design, print and shipping. You just tell us what your store needs.
+      </p>
+    </div>
+
+    <ol class="relative mt-14 grid gap-10 md:grid-cols-3 md:gap-6">
+      <!-- connecting line behind the step numbers -->
+      <div class="absolute top-7 right-[16.66%] left-[16.66%] hidden border-t-2 border-dashed border-slate-300 md:block" aria-hidden="true" />
+      <li v-for="step in steps" :key="step.n" class="relative text-center">
+        <span class="relative mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-950 text-white shadow-lg ring-8 ring-slate-50">
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path :d="step.icon" />
+          </svg>
+          <span class="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-accent-500 text-xs font-extrabold">
+            {{ step.n }}
+          </span>
+        </span>
+        <h3 class="font-display mt-5 text-lg font-bold text-slate-900">{{ step.title }}</h3>
+        <p class="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-slate-600">{{ step.text }}</p>
+      </li>
+    </ol>
+
+    <div class="mt-14 flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-brand-100 bg-brand-50 px-6 py-5 sm:px-8">
+      <div>
+        <p class="font-display text-lg font-bold text-brand-900">Need it fast, or not sure what to order?</p>
+        <p class="mt-1 text-sm text-brand-700">
+          Call the marketing team at
+          <a href="tel:5148266217" class="font-bold underline-offset-2 hover:underline">514-826-6217</a>
+          — rush jobs welcome.
         </p>
       </div>
-      <RouterLink
-        to="/request"
-        class="rounded-full bg-brand-600 px-7 py-3.5 text-sm font-bold text-white hover:bg-brand-700"
-      >
+      <RouterLink to="/request" class="rounded-full bg-brand-600 px-6 py-3 text-sm font-bold text-white hover:bg-brand-700">
         Make a Request
       </RouterLink>
     </div>
-    <ol class="mt-10 grid gap-5 md:grid-cols-3">
-      <li v-for="step in steps" :key="step.n" class="rounded-2xl border border-slate-200 bg-white p-6">
-        <span class="font-display flex h-11 w-11 items-center justify-center rounded-xl bg-brand-950 text-lg font-extrabold text-white">
-          {{ step.n }}
-        </span>
-        <h3 class="font-display mt-4 text-lg font-bold text-slate-900">{{ step.title }}</h3>
-        <p class="mt-2 text-sm leading-relaxed text-slate-600">{{ step.text }}</p>
-      </li>
-    </ol>
   </section>
 
-  <!-- ==================== UPCOMING EVENTS ==================== -->
-  <section class="border-y border-slate-200 bg-slate-50">
-    <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
+  <!-- ==================== CALENDAR ==================== -->
+  <section class="border-y border-slate-200 bg-white">
+    <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Plan Ahead</p>
+          <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Plan ahead</p>
           <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Upcoming Events
+            On the marketing calendar
           </h2>
-          <p class="mt-2 text-slate-600">The next three events on the marketing calendar.</p>
         </div>
         <RouterLink to="/calendar" class="text-sm font-bold text-brand-600 hover:text-brand-800">
           View full calendar →
         </RouterLink>
       </div>
 
-      <p v-if="campaignsLoading" class="mt-8 text-slate-500">Loading upcoming events…</p>
+      <p v-if="campaignsLoading" class="mt-8 text-slate-500">Loading the calendar…</p>
       <p v-else-if="campaignsError" class="mt-8 text-sm font-semibold text-accent-600">
-        Upcoming events are unavailable: {{ campaignsError }}
+        The calendar is unavailable: {{ campaignsError }}
       </p>
-      <div v-else-if="upcomingEvents.length" class="mt-8 grid gap-5 md:grid-cols-3">
-        <article
-          v-for="(event, index) in upcomingEvents.slice(0, 3)"
-          :key="`${event.title}-${event.startDate}`"
-          class="rounded-2xl border border-slate-200 bg-white p-6"
-        >
-          <p class="text-xs font-bold tracking-wider text-brand-600 uppercase">Event {{ index + 1 }}</p>
-          <p class="mt-3 inline-flex rounded-full bg-brand-50 px-3 py-1 text-sm font-bold text-brand-700">
-            {{ fmtDate(event.startDate) }} – {{ fmtDate(event.endDate) }}
+      <div v-else class="mt-10 grid gap-6 lg:grid-cols-[2fr_3fr]">
+        <!-- Happening now -->
+        <div class="flex flex-col rounded-2xl bg-brand-950 p-6 text-white sm:p-7">
+          <p class="flex items-center gap-2 text-xs font-bold tracking-[0.25em] text-brand-200 uppercase">
+            <span class="h-2 w-2 rounded-full bg-emerald-400" /> Happening now
           </p>
-          <h3 class="font-display mt-3 text-lg font-bold text-slate-900">{{ event.title }}</h3>
-        </article>
+          <ul v-if="activeEvents.length" class="mt-5 mb-6 space-y-4">
+            <li v-for="event in activeEvents.slice(0, 4)" :key="event.title" class="border-t border-white/10 pt-4 first:border-0 first:pt-0">
+              <span v-if="typeMeta(event.type)" :class="['rounded-full px-2.5 py-0.5 text-[11px] font-bold', typeMeta(event.type)!.chip]">
+                {{ typeMeta(event.type)!.label }}
+              </span>
+              <p class="font-display mt-2 text-lg font-bold">{{ event.title }}</p>
+              <p class="mt-0.5 text-sm text-brand-200">Until {{ fmtDate(event.endDate) }}</p>
+            </li>
+          </ul>
+          <p v-else class="mt-5 text-brand-200">Nothing is running today. See what's coming up.</p>
+          <div class="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-5">
+            <span class="text-sm text-brand-200">
+              {{ campaigns.length }} campaign{{ campaigns.length === 1 ? '' : 's' }} on the calendar
+            </span>
+            <RouterLink to="/calendar" class="text-sm font-bold text-gold-400 hover:text-gold-500">Open →</RouterLink>
+          </div>
+        </div>
+
+        <!-- Coming up -->
+        <div>
+          <p class="text-xs font-bold tracking-[0.25em] text-slate-400 uppercase">Coming up</p>
+          <ul v-if="upcomingEvents.length" class="mt-4 divide-y divide-slate-200 rounded-2xl border border-slate-200">
+            <li v-for="event in upcomingEvents.slice(0, 4)" :key="`${event.title}-${event.startDate}`" class="flex items-center gap-5 p-4 sm:p-5">
+              <div class="w-14 shrink-0 rounded-xl border border-slate-200 bg-slate-50 py-2 text-center">
+                <p class="text-[11px] font-bold tracking-wider text-accent-500 uppercase">{{ monthShort(event.startDate) }}</p>
+                <p class="font-display text-2xl leading-none font-extrabold text-slate-900">{{ dayOf(event.startDate) }}</p>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="font-display truncate font-bold text-slate-900">{{ event.title }}</p>
+                <p class="mt-0.5 text-sm text-slate-500">{{ fmtDate(event.startDate) }} – {{ fmtDate(event.endDate) }}</p>
+              </div>
+              <span v-if="typeMeta(event.type)" :class="['hidden shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold sm:inline', typeMeta(event.type)!.chip]">
+                {{ typeMeta(event.type)!.label }}
+              </span>
+            </li>
+          </ul>
+          <p v-else class="mt-4 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-slate-500">
+            No upcoming events are scheduled.
+          </p>
+        </div>
       </div>
-      <p v-else class="mt-8 text-slate-500">No upcoming events are scheduled.</p>
     </div>
   </section>
 
   <!-- ==================== CONTEST ==================== -->
-  <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
-    <RouterLink
-      v-if="contest"
-      to="/contest"
-      class="block rounded-3xl bg-accent-500 p-8 text-white hover:bg-accent-600 sm:p-12"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-6">
-        <div class="max-w-xl">
-          <p class="text-xs font-bold tracking-[0.3em] text-white/80 uppercase">Live Contest</p>
+  <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+    <div v-if="contest" class="overflow-hidden rounded-3xl bg-gradient-to-br from-accent-600 to-accent-700 text-white shadow-xl shadow-accent-500/20">
+      <div class="grid gap-8 p-8 sm:p-12 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+        <div>
+          <p class="text-xs font-bold tracking-[0.3em] text-white/80 uppercase">Live upsell contest</p>
           <h2 class="font-display mt-3 text-3xl font-extrabold sm:text-4xl">{{ contest.title }}</h2>
           <p class="mt-3 leading-relaxed text-white/90">{{ contest.intro }}</p>
-          <p class="mt-3 text-sm font-semibold">
+          <p class="mt-4 text-sm font-semibold">
             {{ fmtDate(contest.startDate) }} – {{ fmtDate(contest.endDate) }}
+            <span v-if="contestDays"> · {{ contestDays.left }} day{{ contestDays.left === 1 ? '' : 's' }} left</span>
           </p>
-          <div class="mt-4 flex flex-wrap gap-2 text-sm">
-            <span class="rounded-full bg-white/15 px-3 py-1">Team prize: {{ contest.teamPrize }}</span>
-            <span class="rounded-full bg-white/15 px-3 py-1">Manager prize: {{ contest.storePrize }}</span>
+          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl bg-white/10 p-4">
+              <p class="text-[11px] font-bold tracking-widest text-white/70 uppercase">Team prize</p>
+              <p class="mt-1 font-semibold">{{ contest.teamPrize }}</p>
+            </div>
+            <div class="rounded-xl bg-white/10 p-4">
+              <p class="text-[11px] font-bold tracking-widest text-white/70 uppercase">Manager prize</p>
+              <p class="mt-1 font-semibold">{{ contest.storePrize }}</p>
+            </div>
           </div>
         </div>
-        <span class="rounded-full bg-white px-7 py-3.5 text-sm font-bold text-accent-600">View Leaderboard</span>
+
+        <div class="rounded-2xl bg-white p-5 text-slate-900 sm:p-6">
+          <div class="flex items-center justify-between">
+            <p class="font-display font-bold">Leaderboard</p>
+            <p class="text-xs text-slate-400">Orders submitted</p>
+          </div>
+          <ol v-if="topEntries.length" class="mt-4 space-y-3">
+            <li v-for="(e, i) in topEntries" :key="e.store.id + e.manager" class="flex items-center gap-3">
+              <span :class="['flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold', medals[i]]">{{ i + 1 }}</span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold">Store {{ e.store.id }} <span class="font-normal text-slate-400">· {{ e.manager }}</span></p>
+                <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div :class="['h-full rounded-full', i === 0 ? 'bg-gold-500' : 'bg-brand-600']" :style="{ width: `${(e.qualifyingOrders / topEntries[0]!.qualifyingOrders) * 100}%` }" />
+                </div>
+              </div>
+              <span class="font-display text-sm font-extrabold">{{ e.qualifyingOrders }}</span>
+            </li>
+          </ol>
+          <p v-else class="mt-4 text-sm text-slate-500">The leaderboard appears once stores have results.</p>
+          <RouterLink to="/contest" class="mt-5 block rounded-full bg-accent-500 py-3 text-center text-sm font-bold text-white hover:bg-accent-600">
+            View full leaderboard
+          </RouterLink>
+        </div>
       </div>
-    </RouterLink>
-    <RouterLink
-      v-else
-      to="/contest"
-      class="block rounded-3xl border border-slate-200 bg-white p-8 hover:border-brand-300 sm:p-12"
-    >
-      <p class="text-xs font-bold tracking-[0.3em] text-brand-500 uppercase">Upsell Contest</p>
-      <h2 class="font-display mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-        {{ contestLoading ? 'Checking for a live contest…' : contestError ? 'Contest information unavailable' : 'No live contests right now' }}
-      </h2>
-      <p class="mt-3 text-slate-600">
-        {{ contestError || 'Check back soon for the next event and leaderboard.' }}
-      </p>
-      <p
-        v-if="!contestLoading && !contestError && !campaignsLoading && !campaignsError && upcomingEvents.length"
-        class="mt-3 text-sm font-semibold text-brand-700"
-      >
-        Next calendar event: {{ upcomingEvents[0]!.title }} · {{ fmtDate(upcomingEvents[0]!.startDate) }}
-      </p>
-      <span class="mt-4 inline-block text-sm font-bold text-brand-600">Visit contest page →</span>
-    </RouterLink>
+    </div>
+
+    <div v-else class="grid gap-6 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-12 lg:grid-cols-2 lg:items-center">
+      <div>
+        <p class="text-xs font-bold tracking-[0.3em] text-brand-500 uppercase">Upsell contest</p>
+        <h2 class="font-display mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+          {{ contestLoading ? 'Checking for a live contest…' : contestError ? 'Contest information unavailable' : 'No live contest right now' }}
+        </h2>
+        <p class="mt-3 text-slate-600">{{ contestError || 'Check back soon for the next event and leaderboard.' }}</p>
+        <RouterLink to="/contest" class="mt-5 inline-block text-sm font-bold text-brand-600 hover:text-brand-800">
+          Visit the contest page →
+        </RouterLink>
+      </div>
+      <div v-if="lastContest" class="rounded-2xl bg-slate-50 p-6">
+        <p class="text-xs font-bold tracking-widest text-slate-400 uppercase">Last winners · {{ lastContest.title }}</p>
+        <div class="mt-5 grid grid-cols-3 items-end gap-3 text-center">
+          <div v-for="p in podium" :key="p.place" :class="['rounded-t-xl px-2 pt-3 pb-4', p.bar]">
+            <p :class="['text-xs font-extrabold uppercase', p.text]">{{ p.place }}</p>
+            <p :class="['font-display mt-1 text-base font-extrabold', p.text]">{{ p.storeId ? `Store ${p.storeId}` : '—' }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ==================== FINAL CTA ==================== -->
-  <section class="bg-brand-950 text-white">
-    <div class="mx-auto flex max-w-7xl flex-col items-center px-4 py-16 text-center sm:px-6 lg:py-20">
-      <DominoLogo class="h-14 w-14" />
-      <h2 class="font-display mt-6 text-4xl font-extrabold tracking-tight sm:text-5xl">
-        Let's sell <span class="text-gold-400">more pizza.</span>
-      </h2>
-      <p class="mt-4 max-w-xl text-lg text-brand-200">
-        Pick your materials, send a request, and the marketing team takes it from there.
-      </p>
-      <div class="mt-8 flex flex-wrap justify-center gap-3">
-        <RouterLink
-          to="/request"
-          class="rounded-full bg-accent-500 px-7 py-3.5 text-sm font-bold text-white hover:bg-accent-600"
-        >
-          Make a Request
-        </RouterLink>
-        <RouterLink
-          to="/materials"
-          class="rounded-full border border-white/25 px-7 py-3.5 text-sm font-bold text-white hover:bg-white/10"
-        >
-          Browse Materials
-        </RouterLink>
+  <section class="relative overflow-hidden bg-brand-950 text-white">
+    <div
+      class="absolute inset-0 opacity-[0.06]"
+      :style="{
+        backgroundImage: 'radial-gradient(circle at 1px 1px, white 1.5px, transparent 0)',
+        backgroundSize: '30px 30px',
+      }"
+    />
+    <div class="absolute -top-24 left-1/4 h-80 w-80 rounded-full bg-accent-500/20 blur-3xl" />
+    <div class="relative mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center">
+      <div>
+        <h2 class="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
+          Let's sell <span class="text-gold-400">more pizza.</span>
+        </h2>
+        <p class="mt-4 max-w-xl text-lg text-brand-200">
+          Pick your materials, send a request, and the marketing team takes it from there.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <RouterLink to="/request" class="rounded-full bg-accent-500 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-accent-500/30 hover:bg-accent-600">
+            Make a Request
+          </RouterLink>
+          <RouterLink to="/materials" class="rounded-full border border-white/20 bg-white/5 px-7 py-3.5 text-sm font-bold text-white hover:bg-white/10">
+            Browse Materials
+          </RouterLink>
+        </div>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <a href="tel:5148266217" class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 hover:bg-white/10">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-500">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+          </span>
+          <span>
+            <span class="block text-xs font-bold tracking-widest text-brand-300 uppercase">Call the team</span>
+            <span class="font-display text-lg font-bold">514-826-6217</span>
+          </span>
+        </a>
+        <a href="mailto:mgagne@dominos.qc.ca" class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 hover:bg-white/10">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+          </span>
+          <span class="min-w-0">
+            <span class="block text-xs font-bold tracking-widest text-brand-300 uppercase">Email</span>
+            <span class="font-display block truncate text-lg font-bold">mgagne@dominos.qc.ca</span>
+          </span>
+        </a>
       </div>
     </div>
   </section>
