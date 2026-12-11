@@ -375,13 +375,23 @@ const steps = [
 
   <!-- ==================== WHAT WE COVER ==================== -->
   <section class="border-b border-slate-200 bg-white" aria-label="What we cover">
-    <div class="mx-auto max-w-7xl px-4 py-5 text-center sm:px-6">
-      <p class="text-[11px] font-bold tracking-[0.25em] text-slate-400 uppercase">What we cover</p>
-      <ul class="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13px] font-semibold text-slate-600">
-        <li v-for="topic in topics" :key="topic" class="flex items-center gap-2">
-          <span class="h-1.5 w-1.5 rounded-full bg-accent-500" />{{ topic }}
-        </li>
-      </ul>
+    <div class="py-5">
+      <p class="text-center text-[11px] font-bold tracking-[0.25em] text-slate-400 uppercase">What we cover</p>
+      <!-- Two copies of the list scroll right to left; the second fills in as the first leaves. -->
+      <div class="marquee mt-3 overflow-hidden">
+        <div class="marquee-track flex w-max">
+          <ul
+            v-for="copy in 2"
+            :key="copy"
+            class="flex shrink-0 items-center gap-x-8 pr-8 text-[13px] font-semibold whitespace-nowrap text-slate-600"
+            :aria-hidden="copy === 2 ? 'true' : undefined"
+          >
+            <li v-for="topic in topics" :key="topic" class="flex items-center gap-2">
+              <span class="h-1.5 w-1.5 rounded-full bg-accent-500" />{{ topic }}
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -710,3 +720,37 @@ const steps = [
     </div>
   </section>
 </template>
+
+<style scoped>
+/* Soft fade at both edges so topics slide in and out instead of being cut. */
+.marquee {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+.marquee-track {
+  animation: marquee 40s linear infinite;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* Reduced motion: a still, centred row that wraps. */
+@media (prefers-reduced-motion: reduce) {
+  .marquee { mask-image: none; }
+  .marquee-track {
+    animation: none;
+    width: auto;
+    justify-content: center;
+  }
+  .marquee-track > ul {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.5rem;
+    white-space: normal;
+  }
+  .marquee-track > ul[aria-hidden] { display: none; }
+}
+</style>
