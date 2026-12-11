@@ -11,6 +11,7 @@ interface HomeContest {
   intro: string
   teamPrize: string
   storePrize: string
+  entries?: { store: { id: number }; manager: string; qualifyingOrders: number }[]
 }
 
 interface HomeCampaign {
@@ -90,14 +91,20 @@ onMounted(() => {
   void loadLastContest()
 })
 
-const winners = computed(() =>
-  lastContest.value
-    ? [
-        { place: '1st', storeId: lastContest.value.winner1StoreId },
-        { place: '2nd', storeId: lastContest.value.winner2StoreId },
-        { place: '3rd', storeId: lastContest.value.winner3StoreId },
-      ]
-    : [],
+// ---------- hero cards (live data) ----------
+const DAY = 86_400_000
+const contestDays = computed(() => {
+  if (!contest.value) return null
+  const start = new Date(`${contest.value.startDate}T00:00:00`).getTime()
+  const end = new Date(`${contest.value.endDate}T23:59:59`).getTime()
+  const now = Date.now()
+  return {
+    left: Math.max(0, Math.ceil((end - now) / DAY)),
+    elapsed: Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100))),
+  }
+})
+const leader = computed(() =>
+  [...(contest.value?.entries ?? [])].sort((a, b) => b.qualifyingOrders - a.qualifyingOrders)[0] ?? null,
 )
 
 const topics = [
@@ -186,76 +193,118 @@ const steps = [
 
 <template>
   <!-- ==================== HERO ==================== -->
-  <section class="bg-brand-950 text-white">
-    <div class="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:py-24">
+  <section class="relative overflow-hidden bg-brand-950">
+    <div
+      class="absolute inset-0 opacity-[0.06]"
+      :style="{
+        backgroundImage: 'radial-gradient(circle at 1px 1px, white 1.5px, transparent 0)',
+        backgroundSize: '30px 30px',
+      }"
+    />
+    <div class="absolute top-0 right-0 h-96 w-96 rounded-full bg-accent-500/20 blur-3xl" />
+    <div class="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
+
+    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-28">
       <div>
-        <p class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-200">
+        <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-200">
           <span class="h-2 w-2 rounded-full bg-accent-500" />
           DOMINO'S FRANCHISE MARKETING — QUÉBEC
-        </p>
-        <h1 class="font-display mt-6 text-4xl leading-tight font-extrabold tracking-tight sm:text-5xl xl:text-6xl">
+        </div>
+        <h1 class="font-display mt-6 text-5xl leading-[1.05] font-extrabold tracking-tight text-white sm:text-6xl">
           Everything your store needs to
           <span class="text-gold-400">sell more pizza.</span>
         </h1>
-        <p class="mt-6 max-w-xl text-lg leading-relaxed text-brand-200">
+        <p class="mt-6 max-w-lg text-lg leading-relaxed text-brand-200">
           National offers, local campaigns, print materials, fundraisers, contests and store
           performance — one portal for the whole marketing team.
         </p>
-        <div class="mt-8 flex flex-wrap gap-3">
+        <div class="mt-8 flex flex-wrap gap-4">
           <RouterLink
             to="/materials"
-            class="rounded-full bg-accent-500 px-7 py-3.5 text-sm font-bold text-white hover:bg-accent-600"
+            class="rounded-full bg-accent-500 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-accent-500/30 hover:bg-accent-600"
           >
             Browse Materials
           </RouterLink>
           <RouterLink
             to="/calendar"
-            class="rounded-full border border-white/25 px-7 py-3.5 text-sm font-bold text-white hover:bg-white/10"
+            class="rounded-full border border-white/20 bg-white/5 px-7 py-3.5 text-sm font-bold text-white hover:bg-white/10"
           >
             Marketing Calendar
           </RouterLink>
         </div>
+        <dl class="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-8">
+          <div v-for="s in stats.slice(0, 3)" :key="s.label">
+            <dt class="text-xs font-medium tracking-wide text-brand-300 uppercase">{{ s.label }}</dt>
+            <dd class="font-display mt-1 text-3xl font-extrabold text-white">{{ s.value }}</dd>
+          </div>
+        </dl>
       </div>
 
-      <!-- At a glance: live data from the calendar and contests -->
-      <div class="space-y-4">
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
-          <p class="text-xs font-bold tracking-widest text-brand-200 uppercase">This week</p>
-          <template v-if="!campaignsLoading && !campaignsError && activeEvents.length">
-            <p v-for="event in activeEvents.slice(0, 3)" :key="event.title" class="mt-2 font-semibold text-gold-400">
-              {{ event.title }}
-              <span class="text-sm font-normal text-brand-200">· until {{ fmtDate(event.endDate) }}</span>
-            </p>
-          </template>
-          <p v-else class="mt-2 text-sm text-brand-200">
-            {{ campaignsLoading ? 'Loading events…' : campaignsError ? 'Calendar unavailable' : 'No active events' }}
-          </p>
-        </div>
+      <!-- Hero visual: the domino tile with live-data cards around it -->
+      <div class="relative hidden lg:block">
+        <div class="relative mx-auto aspect-square max-w-md">
+          <DominoLogo class="absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 drop-shadow-2xl" />
 
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-5">
-          <p class="text-xs font-bold tracking-widest text-brand-200 uppercase">Coming up</p>
-          <template v-if="!campaignsLoading && !campaignsError && upcomingEvents.length">
-            <p v-for="event in upcomingEvents.slice(0, 2)" :key="event.title" class="mt-2 font-semibold text-white">
-              {{ event.title }}
-              <span class="text-sm font-normal text-brand-200">· {{ fmtDate(event.startDate) }}</span>
-            </p>
-          </template>
-          <p v-else class="mt-2 text-sm text-brand-200">
-            {{ campaignsLoading ? 'Loading events…' : campaignsError ? 'Calendar unavailable' : 'No upcoming events' }}
-          </p>
-        </div>
+          <!-- Live contest progress -->
+          <div class="absolute top-4 -left-4 max-w-64 rounded-2xl border border-white/10 bg-white/10 p-4 shadow-xl backdrop-blur-md">
+            <template v-if="contest && contestDays">
+              <p class="text-[10px] font-bold tracking-widest text-brand-200 uppercase">Live contest</p>
+              <p class="font-display mt-1 text-2xl font-extrabold text-white">
+                {{ contestDays.left }} day{{ contestDays.left === 1 ? '' : 's' }} left
+              </p>
+              <div class="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-white/15">
+                <div class="h-full rounded-full bg-emerald-400" :style="{ width: `${contestDays.elapsed}%` }" />
+              </div>
+            </template>
+            <template v-else>
+              <p class="text-[10px] font-bold tracking-widest text-brand-200 uppercase">Upsell contest</p>
+              <p class="font-display mt-1 text-lg font-extrabold text-white">
+                {{ contestLoading ? 'Checking…' : 'None live right now' }}
+              </p>
+            </template>
+          </div>
 
-        <div class="rounded-2xl bg-accent-500 p-5">
-          <p class="text-xs font-bold tracking-widest text-white/80 uppercase">Last contest winners</p>
-          <template v-if="lastContest">
-            <p class="mt-2 font-semibold text-white">{{ lastContest.title }}</p>
-            <p v-for="w in winners" :key="w.place" class="mt-0.5 text-sm text-white/90">
-              {{ w.place }} place: {{ w.storeId ? `Store ${w.storeId}` : 'Not selected' }}
-            </p>
-          </template>
-          <p v-else class="mt-2 text-sm text-white/90">
-            {{ lastContestLoading ? 'Loading winners…' : lastContestError ? 'Winners unavailable' : 'No completed contest yet' }}
-          </p>
+          <!-- This week's campaign, or the next one -->
+          <div class="absolute right-0 bottom-10 w-56 rounded-2xl border border-white/10 bg-white/10 p-4 shadow-xl backdrop-blur-md">
+            <template v-if="activeEvents[0]">
+              <p class="text-[10px] font-bold tracking-widest text-brand-200 uppercase">This week</p>
+              <p class="font-display mt-1 truncate text-xl font-extrabold text-gold-400" :title="activeEvents[0].title">{{ activeEvents[0].title }}</p>
+              <p class="mt-1 text-xs text-brand-200">
+                Until {{ fmtDate(activeEvents[0].endDate) }}<span v-if="activeEvents.length > 1"> · +{{ activeEvents.length - 1 }} more</span>
+              </p>
+            </template>
+            <template v-else-if="upcomingEvents[0]">
+              <p class="text-[10px] font-bold tracking-widest text-brand-200 uppercase">Coming up</p>
+              <p class="font-display mt-1 truncate text-xl font-extrabold text-gold-400" :title="upcomingEvents[0].title">{{ upcomingEvents[0].title }}</p>
+              <p class="mt-1 text-xs text-brand-200">Starts {{ fmtDate(upcomingEvents[0].startDate) }}</p>
+            </template>
+            <template v-else>
+              <p class="text-[10px] font-bold tracking-widest text-brand-200 uppercase">This week</p>
+              <p class="mt-1 text-sm font-semibold text-white">
+                {{ campaignsLoading ? 'Loading events…' : campaignsError ? 'Calendar unavailable' : 'No events scheduled' }}
+              </p>
+            </template>
+          </div>
+
+          <!-- Contest leader, or the last winner when nothing is live -->
+          <div class="absolute bottom-0 left-6 w-48 rounded-2xl border border-white/10 bg-accent-500/90 p-4 shadow-xl backdrop-blur-md">
+            <template v-if="leader">
+              <p class="text-[10px] font-bold tracking-widest text-white/80 uppercase">Contest leader</p>
+              <p class="font-display mt-1 text-xl font-extrabold text-white">Store {{ leader.store.id }}</p>
+              <p class="truncate text-xs text-white/80">{{ leader.qualifyingOrders }} orders · {{ leader.manager }}</p>
+            </template>
+            <template v-else-if="lastContest?.winner1StoreId">
+              <p class="text-[10px] font-bold tracking-widest text-white/80 uppercase">Last contest winner</p>
+              <p class="font-display mt-1 text-xl font-extrabold text-white">Store {{ lastContest.winner1StoreId }}</p>
+              <p class="truncate text-xs text-white/80">{{ lastContest.title }}</p>
+            </template>
+            <template v-else>
+              <p class="text-[10px] font-bold tracking-widest text-white/80 uppercase">Contest leader</p>
+              <p class="mt-1 text-sm font-semibold text-white">
+                {{ contestLoading || lastContestLoading ? 'Loading…' : 'No results yet' }}
+              </p>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -272,20 +321,6 @@ const steps = [
         {{ topic }}
       </span>
     </div>
-  </section>
-
-  <!-- ==================== OVERVIEW ==================== -->
-  <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
-    <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">One portal</p>
-    <h2 class="font-display mt-3 max-w-4xl text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-      Offers, print, contests and store reports — everything the marketing team runs, in one place.
-    </h2>
-    <dl class="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <div v-for="s in stats" :key="s.label" class="rounded-2xl border border-slate-200 bg-white p-6">
-        <dd class="font-display text-4xl font-extrabold text-slate-900">{{ s.value }}</dd>
-        <dt class="mt-1 text-xs font-bold tracking-widest text-slate-500 uppercase">{{ s.label }}</dt>
-      </div>
-    </dl>
   </section>
 
   <!-- ==================== QUICK ACCESS ==================== -->
