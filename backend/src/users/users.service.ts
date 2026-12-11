@@ -12,9 +12,10 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import { StoreAssignment } from '../assignments/store-assignment.entity.js';
-import { User, UserRole } from './user.entity.js';
+import { User, UserPosition, UserRole } from './user.entity.js';
 
 const ROLES = Object.values(UserRole);
+const POSITIONS = Object.values(UserPosition);
 
 @Injectable()
 export class UsersService implements OnApplicationBootstrap {
@@ -105,6 +106,7 @@ export class UsersService implements OnApplicationBootstrap {
       email?: string;
       password?: string;
       role?: string;
+      position?: string | null;
     },
     caller: User,
   ): Promise<User> {
@@ -120,6 +122,7 @@ export class UsersService implements OnApplicationBootstrap {
       throw new ForbiddenException('Only a super admin can create a super admin');
     if (caller.role === UserRole.SUPERVISOR && role !== UserRole.USER)
       throw new ForbiddenException('Supervisors can only create user accounts');
+    const position = this.validatePosition(body.position, caller);
 
     try {
       const user = await this.users.save(
@@ -128,6 +131,7 @@ export class UsersService implements OnApplicationBootstrap {
           email: body.email.trim().toLowerCase(),
           passwordHash: await this.passwordHasher.hash(body.password),
           role,
+          position,
         }),
       );
       return this.findOne(user.id);
@@ -145,6 +149,7 @@ export class UsersService implements OnApplicationBootstrap {
       email?: string;
       password?: string;
       role?: string;
+      position?: string | null;
       isActive?: boolean;
     },
     caller: User,
@@ -168,6 +173,8 @@ export class UsersService implements OnApplicationBootstrap {
         throw new ForbiddenException('Supervisors cannot change roles');
       if (body.email !== undefined || body.password !== undefined)
         throw new ForbiddenException('Supervisors cannot change email or password');
+      if (body.position !== undefined)
+        throw new ForbiddenException('Only admins can assign user positions');
       const mine = await this.assignedStoreIds(caller.id);
       if (!user.assignments.some((a) => mine.includes(a.storeId)))
         throw new ForbiddenException('This user is not assigned to one of your stores');
@@ -187,6 +194,8 @@ export class UsersService implements OnApplicationBootstrap {
         throw new BadRequestException('password must be at least 8 characters');
       user.passwordHash = await this.passwordHasher.hash(body.password);
     }
+    if (body.position !== undefined)
+      user.position = this.validatePosition(body.position, caller);
     const roleChanged = body.role !== undefined && body.role !== user.role;
     if (body.role !== undefined) {
       const role = body.role as UserRole;
@@ -223,6 +232,20 @@ export class UsersService implements OnApplicationBootstrap {
       throw e;
     }
     return this.findOne(id);
+  }
+
+  private validatePosition(
+    position: string | null | undefined,
+    caller: User,
+  ): UserPosition | null {
+    if (caller.role !== UserRole.ADMIN && caller.role !== UserRole.SUPER_ADMIN)
+      throw new ForbiddenException('Only admins can assign user positions');
+    if (position === undefined || position === null) return null;
+    if (!POSITIONS.includes(position as UserPosition))
+      throw new BadRequestException(
+        `position must be one of: ${POSITIONS.join(', ')}`,
+      );
+    return position as UserPosition;
   }
 
   async remove(id: string, caller: User): Promise<void> {

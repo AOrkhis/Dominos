@@ -8,6 +8,15 @@ interface OvUser {
   name: string
   email: string
   role: 'super_admin' | 'admin' | 'supervisor' | 'user'
+  position:
+    | 'Assistant Manager'
+    | 'Manager'
+    | 'Marketing'
+    | 'Inspector'
+    | 'Human Resources'
+    | 'Operations'
+    | 'Franchisee'
+    | null
   isActive: boolean
   assignments: OvAssignment[]
 }

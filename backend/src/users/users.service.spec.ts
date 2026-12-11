@@ -2,12 +2,13 @@ import { ForbiddenException } from '@nestjs/common';
 import type { PasswordHasher } from '@nestjs/authentication';
 import type { ConfigService } from '@nestjs/config';
 import type { DataSource, Repository } from 'typeorm';
-import { User, UserRole } from './user.entity.js';
+import { User, UserPosition, UserRole } from './user.entity.js';
 import { UsersService } from './users.service.js';
 
 describe('UsersService account updates', () => {
   const records = new Map<string, Partial<User>>();
   const usersRepo = {
+    create: vi.fn((user: Partial<User>) => ({ id: 'created-user', ...user })),
     findOne: vi.fn(),
     save: vi.fn(),
     delete: vi.fn(),
@@ -36,6 +37,7 @@ describe('UsersService account updates', () => {
         name: saved.name,
         email: saved.email,
         role: saved.role,
+        position: saved.position ?? null,
         isActive: saved.isActive,
         assignments: [],
       };
@@ -48,6 +50,7 @@ describe('UsersService account updates', () => {
         name: saved.name,
         email: saved.email,
         role: saved.role,
+        position: saved.position ?? null,
         isActive: saved.isActive,
         passwordHash: saved.passwordHash,
       });
@@ -68,6 +71,7 @@ describe('UsersService account updates', () => {
       name: 'Test User',
       email: `${id}@example.com`,
       role,
+      position: null,
       isActive: true,
     });
   };
@@ -125,5 +129,52 @@ describe('UsersService account updates', () => {
 
     expect(usersRepo.save).toHaveBeenCalled();
     expect(records.get('admin-2')?.passwordHash).toBe('hashed-password');
+  });
+
+  it('allows admins to assign and clear an allowed position', async () => {
+    addUser('user-1', UserRole.USER);
+    const admin = { id: 'admin-1', role: UserRole.ADMIN } as User;
+
+    await service.update(
+      'user-1',
+      { position: UserPosition.ASSISTANT_MANAGER },
+      admin,
+    );
+    expect(records.get('user-1')?.position).toBe(UserPosition.ASSISTANT_MANAGER);
+
+    await service.update('user-1', { position: null }, admin);
+    expect(records.get('user-1')?.position).toBeNull();
+  });
+
+  it('lets admins set a position when creating a user', async () => {
+    await service.create(
+      {
+        name: 'New User',
+        email: 'new@example.com',
+        password: 'secure-password',
+        position: UserPosition.MARKETING,
+      },
+      { id: 'admin-1', role: UserRole.ADMIN } as User,
+    );
+
+    expect(records.get('created-user')?.position).toBe(UserPosition.MARKETING);
+  });
+
+  it('rejects invalid positions and position changes from supervisors', async () => {
+    addUser('user-1', UserRole.USER);
+    const admin = { id: 'admin-1', role: UserRole.ADMIN } as User;
+    const supervisor = { id: 'supervisor-1', role: UserRole.SUPERVISOR } as User;
+
+    await expect(
+      service.update('user-1', { position: 'Chef' }, admin),
+    ).rejects.toThrow('position must be one of');
+    await expect(
+      service.update(
+        'user-1',
+        { position: UserPosition.MANAGER },
+        supervisor,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(usersRepo.save).not.toHaveBeenCalled();
   });
 });

@@ -40,7 +40,13 @@ export class UsersController {
   @Roles(...ADMIN_ROLES)
   create(
     @Body()
-    body: { name?: string; email?: string; password?: string; role?: string },
+    body: {
+      name?: string;
+      email?: string;
+      password?: string;
+      role?: string;
+      position?: string | null;
+    },
     @CurrentUser() caller: User,
   ) {
     return this.users.create(body, caller);
@@ -56,6 +62,7 @@ export class UsersController {
       email?: string;
       password?: string;
       role?: string;
+      position?: string | null;
       isActive?: boolean;
     },
     @CurrentUser() caller: User,

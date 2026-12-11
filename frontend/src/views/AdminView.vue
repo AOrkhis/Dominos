@@ -15,8 +15,17 @@ interface ApiAssignment { id: string; store: ApiStore }
 interface ApiUser {
   id: string; name: string; email: string
   role: 'super_admin' | 'admin' | 'supervisor' | 'user'
+  position: UserPosition | null
   isActive: boolean; assignments: ApiAssignment[]
 }
+type UserPosition =
+  | 'Assistant Manager'
+  | 'Manager'
+  | 'Marketing'
+  | 'Inspector'
+  | 'Human Resources'
+  | 'Operations'
+  | 'Franchisee'
 interface ApiRequest {
   id: string; store: ApiStore; contact: string | null
   neededBy: string | null; items: string[]; notes: string | null
@@ -121,6 +130,15 @@ const roleBadge: Record<string, string> = {
   user: 'bg-slate-100 text-slate-600',
 }
 const roles = ['user', 'supervisor', 'admin', 'super_admin'] as const
+const positions: UserPosition[] = [
+  'Assistant Manager',
+  'Manager',
+  'Marketing',
+  'Inspector',
+  'Human Resources',
+  'Operations',
+  'Franchisee',
+]
 const editableRoles = computed(() =>
   user.value?.role === 'super_admin'
     ? roles
@@ -196,8 +214,14 @@ const stats = computed(() => [
 ])
 
 // ---------- people ----------
-const newUser = reactive({ name: '', email: '', password: '', role: 'user' as string })
-const editUser = reactive({ name: '', email: '', password: '' })
+const newUser = reactive({
+  name: '',
+  email: '',
+  password: '',
+  role: 'user',
+  position: '' as UserPosition | '',
+})
+const editUser = reactive({ name: '', email: '', password: '', position: '' as UserPosition | '' })
 const editingUserId = ref('')
 const busy = ref(false)
 const showAddUser = ref(false)
@@ -220,21 +244,32 @@ const filteredUsers = computed(() => {
 })
 
 function startEditingUser(target: ApiUser) {
-  Object.assign(editUser, { name: target.name, email: target.email, password: '' })
+  Object.assign(editUser, {
+    name: target.name,
+    email: target.email,
+    password: '',
+    position: target.position ?? '',
+  })
   editingUserId.value = target.id
 }
 
 function cancelEditingUser() {
   editingUserId.value = ''
-  Object.assign(editUser, { name: '', email: '', password: '' })
+  Object.assign(editUser, { name: '', email: '', password: '', position: '' })
 }
 
 async function saveUser(target: ApiUser) {
   busy.value = true
   error.value = ''
-  const body: { name: string; email: string; password?: string } = {
+  const body: {
+    name: string
+    email: string
+    password?: string
+    position: UserPosition | null
+  } = {
     name: editUser.name,
     email: editUser.email,
+    position: editUser.position || null,
   }
   if (editUser.password) body.password = editUser.password
   try {
@@ -253,9 +288,12 @@ async function createUser() {
   busy.value = true
   error.value = ''
   try {
-    const created = await apiPost<ApiUser>('/users', newUser)
+    const created = await apiPost<ApiUser>('/users', {
+      ...newUser,
+      position: newUser.position || null,
+    })
     users.value.push(created)
-    Object.assign(newUser, { name: '', email: '', password: '', role: 'user' })
+    Object.assign(newUser, { name: '', email: '', password: '', role: 'user', position: '' })
     showAddUser.value = false
     flash(`${created.name} added — they can sign in now`)
   } catch (e) {
@@ -851,15 +889,21 @@ const confirmBtn = (key: string) =>
       <!-- Add person -->
       <form
         v-if="showAddUser && canManage"
-        class="grid gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-5"
+        class="grid gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-6"
         @submit.prevent="createUser"
       >
-        <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-5">New account</h3>
+        <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-6">New account</h3>
         <input v-model="newUser.name" :class="input" placeholder="Full name" required />
         <input v-model="newUser.email" :class="input" type="email" placeholder="Email" required />
         <input v-model="newUser.password" :class="input" type="password" placeholder="Password (8+ chars)" required minlength="8" />
         <select v-model="newUser.role" :class="input">
           <option v-for="r in editableRoles" :key="r" :value="r">{{ roleLabels[r] }}</option>
+        </select>
+        <select v-model="newUser.position" :class="input">
+          <option value="">No position</option>
+          <option v-for="position in positions" :key="position" :value="position">
+            {{ position }}
+          </option>
         </select>
         <button :class="btn" :disabled="busy" type="submit">{{ busy ? 'Adding…' : 'Add person' }}</button>
       </form>
@@ -883,6 +927,12 @@ const confirmBtn = (key: string) =>
           </div>
           <span :class="['rounded-full px-3 py-1 text-xs font-bold', roleBadge[u.role]]">
             {{ roleLabels[u.role] }}
+          </span>
+          <span
+            v-if="u.position"
+            class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700"
+          >
+            {{ u.position }}
           </span>
           <span v-if="!u.isActive" class="rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-500">
             Disabled
@@ -927,6 +977,12 @@ const confirmBtn = (key: string) =>
         >
           <input v-model="editUser.name" :class="input" placeholder="Full name" required />
           <input v-model="editUser.email" :class="input" type="email" placeholder="Email" required />
+          <select v-model="editUser.position" :class="input">
+            <option value="">No position</option>
+            <option v-for="position in positions" :key="position" :value="position">
+              {{ position }}
+            </option>
+          </select>
           <input
             v-model="editUser.password"
             :class="input"
