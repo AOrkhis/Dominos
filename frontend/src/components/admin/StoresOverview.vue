@@ -246,6 +246,9 @@ const input =
               class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800"
             >
               {{ x.user.name }}
+              <span v-if="x.user.position" class="font-semibold text-emerald-700">
+                · {{ x.user.position }}
+              </span>
               <span class="font-semibold text-amber-600">· {{ x.user.assignments.length }} {{ x.user.assignments.length === 1 ? 'store' : 'stores' }}</span>
             </span>
           </template>
@@ -259,6 +262,9 @@ const input =
             class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700"
           >
             {{ userByStore.get(s.id)!.user.name }}
+            <span v-if="userByStore.get(s.id)!.user.position" class="font-semibold text-emerald-700">
+              · {{ userByStore.get(s.id)!.user.position }}
+            </span>
           </span>
           <span v-else class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-400">unassigned</span>
         </div>
@@ -297,6 +303,9 @@ const input =
                   <span class="block truncate text-sm font-bold text-slate-900">{{ x.user.name }}</span>
                   <span class="block truncate text-xs text-slate-500">
                     supervises {{ x.user.assignments.length }} {{ x.user.assignments.length === 1 ? 'store' : 'stores' }}: {{ x.user.assignments.map((a) => a.store.id).join(', ') }}
+                  </span>
+                  <span v-if="x.user.position" class="block truncate text-xs font-semibold text-emerald-700">
+                    {{ x.user.position }}
                   </span>
                 </span>
               </button>
@@ -339,6 +348,12 @@ const input =
               <span class="min-w-0">
                 <span class="block truncate text-sm font-bold text-slate-900">{{ userByStore.get(s.id)!.user.name }}</span>
                 <span class="block truncate text-xs text-slate-500">{{ userByStore.get(s.id)!.user.email }}</span>
+                <span
+                  v-if="userByStore.get(s.id)!.user.position"
+                  class="block truncate text-xs font-semibold text-emerald-700"
+                >
+                  {{ userByStore.get(s.id)!.user.position }}
+                </span>
               </span>
             </button>
             <button
@@ -406,6 +421,9 @@ const input =
             <button class="min-w-0 flex-1 text-left" @click="emit('viewPerson', u)">
               <span class="block truncate text-sm font-bold text-slate-900">{{ u.name }}</span>
               <span class="block truncate text-xs text-slate-500">{{ u.email }}</span>
+              <span v-if="u.position" class="block truncate text-xs font-semibold text-emerald-700">
+                {{ u.position }}
+              </span>
             </button>
             <span
               :class="[
@@ -450,6 +468,9 @@ const input =
           <button class="min-w-0 flex-1 text-left" @click="emit('viewPerson', u)">
             <span class="block truncate text-sm font-bold text-slate-900">{{ u.name }}</span>
             <span class="block truncate text-xs text-slate-500">{{ u.email }}</span>
+            <span v-if="u.position" class="block truncate text-xs font-semibold text-emerald-700">
+              {{ u.position }}
+            </span>
           </button>
           <div class="shrink-0 text-right">
             <template v-if="u.assignments[0]">
@@ -483,6 +504,7 @@ const input =
       >
         {{ u.name }}
         <span class="font-semibold text-amber-600">{{ u.role === 'supervisor' ? 'sup.' : 'user' }}</span>
+        <span v-if="u.position" class="font-semibold text-emerald-700">{{ u.position }}</span>
       </button>
     </div>
   </div>

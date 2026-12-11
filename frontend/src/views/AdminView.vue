@@ -227,6 +227,7 @@ const busy = ref(false)
 const showAddUser = ref(false)
 const search = ref('')
 const roleFilter = ref('all')
+const positionFilter = ref<'all' | 'none' | UserPosition>('all')
 const newStore = reactive({ id: '' as number | '', name: '', region: '' })
 const editStore = reactive({ name: '', region: '' })
 const editingStoreId = ref<number | null>(null)
@@ -239,7 +240,12 @@ const filteredUsers = computed(() => {
   return users.value.filter(
     (u) =>
       (roleFilter.value === 'all' || u.role === roleFilter.value) &&
-      (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)),
+      (positionFilter.value === 'all' ||
+        (positionFilter.value === 'none' ? !u.position : u.position === positionFilter.value)) &&
+      (!q ||
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.position?.toLowerCase().includes(q) ?? false)),
   )
 })
 
@@ -881,6 +887,13 @@ const confirmBtn = (key: string) =>
             {{ r === 'all' ? 'All' : roleLabels[r] }}
           </button>
         </div>
+        <select v-model="positionFilter" :class="[input, 'w-52']" aria-label="Filter users by position">
+          <option value="all">All positions</option>
+          <option value="none">No position</option>
+          <option v-for="position in positions" :key="position" :value="position">
+            {{ position }}
+          </option>
+        </select>
         <button v-if="canManage" :class="btn" class="ml-auto" @click="showAddUser = !showAddUser">
           {{ showAddUser ? '− Close' : '+ Add person' }}
         </button>
