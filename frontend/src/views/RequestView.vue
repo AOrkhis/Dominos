@@ -72,7 +72,14 @@ const form = reactive({
   contact: '',
   neededBy: '',
   notes: '',
+  urgency: 'medium' as 'low' | 'medium' | 'high',
 })
+
+const urgencyOptions = [
+  { value: 'low', label: 'Low', description: 'Flexible timing', style: 'border-green-500 bg-green-50 text-green-700' },
+  { value: 'medium', label: 'Medium', description: 'Standard priority', style: 'border-orange-500 bg-orange-50 text-orange-700' },
+  { value: 'high', label: 'High', description: 'Time-sensitive', style: 'border-red-500 bg-red-50 text-red-700' },
+] as const
 
 const selected = ref<Set<string>>(new Set())
 
@@ -118,6 +125,7 @@ const submit = async () => {
       neededBy: form.neededBy || undefined,
       items: [...selected.value],
       notes: form.notes || undefined,
+      urgency: form.urgency,
     })
     submitted.value = true
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -160,6 +168,10 @@ const storeLabel = computed(() => {
       </p>
       <p v-if="form.neededBy" class="mt-1 text-sm">
         <span class="font-semibold text-slate-700">Needed by:</span> {{ form.neededBy }}
+      </p>
+      <p class="mt-1 text-sm">
+        <span class="font-semibold text-slate-700">Urgency:</span>
+        {{ urgencyOptions.find((option) => option.value === form.urgency)?.label }}
       </p>
       <div class="mt-3 flex flex-wrap gap-2">
         <span
@@ -249,6 +261,29 @@ const storeLabel = computed(() => {
               {{ item }}
             </button>
           </div>
+        </div>
+      </fieldset>
+
+      <!-- Urgency -->
+      <fieldset class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <legend class="sr-only">Urgency level</legend>
+        <h2 class="font-display text-lg font-bold text-slate-900">Urgency level</h2>
+        <p class="mt-1 text-sm text-slate-500">Choose how soon your request is needed.</p>
+        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+          <button
+            v-for="option in urgencyOptions"
+            :key="option.value"
+            type="button"
+            :aria-pressed="form.urgency === option.value"
+            :class="[
+              'rounded-xl border-2 px-4 py-3 text-left transition',
+              form.urgency === option.value ? option.style : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+            ]"
+            @click="form.urgency = option.value"
+          >
+            <span class="block text-sm font-bold">{{ option.label }}</span>
+            <span class="mt-1 block text-xs opacity-80">{{ option.description }}</span>
+          </button>
         </div>
       </fieldset>
 

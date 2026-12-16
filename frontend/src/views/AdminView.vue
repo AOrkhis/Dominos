@@ -29,6 +29,7 @@ type UserPosition =
 interface ApiRequest {
   id: string; store: ApiStore; contact: string | null
   neededBy: string | null; items: string[]; notes: string | null
+  urgency: 'low' | 'medium' | 'high'
   status: 'new' | 'in_progress' | 'done'; createdAt: string
 }
 interface ApiCampaign {
@@ -156,6 +157,11 @@ const statusMeta: Record<string, { label: string; chip: string }> = {
   new: { label: 'New', chip: 'bg-accent-100 text-accent-700' },
   in_progress: { label: 'In progress', chip: 'bg-amber-100 text-amber-700' },
   done: { label: 'Done', chip: 'bg-emerald-100 text-emerald-700' },
+}
+const urgencyMeta: Record<ApiRequest['urgency'], { label: string; chip: string }> = {
+  low: { label: 'Low urgency', chip: 'bg-green-100 text-green-700' },
+  medium: { label: 'Medium urgency', chip: 'bg-orange-100 text-orange-700' },
+  high: { label: 'High urgency', chip: 'bg-red-100 text-red-700' },
 }
 
 const initials = (name: string) =>
@@ -461,6 +467,7 @@ async function saveStore(target: ApiStore) {
 const reqFilter = ref<'all' | 'new' | 'in_progress' | 'done'>('all')
 const requestSearch = ref('')
 const requestStoreFilter = ref('all')
+const requestUrgencyFilter = ref<'all' | ApiRequest['urgency']>('all')
 const reqCounts = computed(() => ({
   all: requests.value.length,
   new: requests.value.filter((r) => r.status === 'new').length,
@@ -474,6 +481,8 @@ const filteredRequests = computed(() =>
     const matchesStore =
       requestStoreFilter.value === 'all' ||
       String(request.store.id) === requestStoreFilter.value
+    const matchesUrgency =
+      requestUrgencyFilter.value === 'all' || request.urgency === requestUrgencyFilter.value
     const matchesQuery =
       !query ||
       String(request.store.id).includes(query) ||
@@ -481,7 +490,7 @@ const filteredRequests = computed(() =>
       (request.contact ?? '').toLowerCase().includes(query) ||
       request.items.some((item) => item.toLowerCase().includes(query)) ||
       (request.notes ?? '').toLowerCase().includes(query)
-    return matchesStatus && matchesStore && matchesQuery
+    return matchesStatus && matchesStore && matchesUrgency && matchesQuery
   }),
 )
 
@@ -1172,6 +1181,17 @@ const confirmBtn = (key: string) =>
             {{ store.id }} — {{ store.name }}
           </option>
         </select>
+        <select
+          v-if="canManage"
+          v-model="requestUrgencyFilter"
+          :class="[input, 'w-48']"
+          aria-label="Filter requests by urgency"
+        >
+          <option value="all">All urgency levels</option>
+          <option value="low">Low urgency</option>
+          <option value="medium">Medium urgency</option>
+          <option value="high">High urgency</option>
+        </select>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="f in (['all', 'new', 'in_progress', 'done'] as const)"
@@ -1200,6 +1220,9 @@ const confirmBtn = (key: string) =>
           <p class="font-display font-bold text-brand-800">Store {{ r.store.id }} — {{ r.store.name }}</p>
           <span :class="['rounded-full px-3 py-1 text-xs font-bold', statusMeta[r.status]?.chip]">
             {{ statusMeta[r.status]?.label ?? r.status }}
+          </span>
+          <span :class="['rounded-full px-3 py-1 text-xs font-bold', urgencyMeta[r.urgency].chip]">
+            {{ urgencyMeta[r.urgency].label }}
           </span>
           <span class="text-xs text-slate-400">{{ fmtDate(r.createdAt.slice(0, 10)) }}</span>
 

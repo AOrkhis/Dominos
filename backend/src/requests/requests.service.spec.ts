@@ -3,7 +3,7 @@ import type { Repository } from 'typeorm';
 import { StoreAssignment } from '../assignments/store-assignment.entity.js';
 import { Store } from '../stores/store.entity.js';
 import { User, UserRole } from '../users/user.entity.js';
-import { MarketingRequest } from './marketing-request.entity.js';
+import { MarketingRequest, RequestUrgency } from './marketing-request.entity.js';
 import { RequestsService } from './requests.service.js';
 import type { RequestNotifier } from './request-notifier.service.js';
 
@@ -72,5 +72,32 @@ describe('RequestsService', () => {
 
     expect(assignmentRepo.count).not.toHaveBeenCalled();
     expect(requestRepo.save).toHaveBeenCalled();
+  });
+
+  it('saves the selected urgency level', async () => {
+    assignmentRepo.count.mockResolvedValue(1);
+
+    await service.create({ ...body, urgency: RequestUrgency.HIGH }, user);
+
+    expect(requestRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ urgency: RequestUrgency.HIGH }),
+    );
+  });
+
+  it('defaults requests without an urgency level to medium', async () => {
+    assignmentRepo.count.mockResolvedValue(1);
+
+    await service.create(body, user);
+
+    expect(requestRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ urgency: RequestUrgency.MEDIUM }),
+    );
+  });
+
+  it('rejects unsupported urgency levels', async () => {
+    await expect(
+      service.create({ ...body, urgency: 'urgent' as RequestUrgency }, user),
+    ).rejects.toThrow('urgency must be one of: low, medium, high');
+    expect(requestRepo.save).not.toHaveBeenCalled();
   });
 });

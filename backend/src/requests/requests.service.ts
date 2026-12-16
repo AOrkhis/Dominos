@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { MarketingRequest, RequestStatus } from './marketing-request.entity.js';
+import {
+  MarketingRequest,
+  RequestStatus,
+  RequestUrgency,
+} from './marketing-request.entity.js';
 import { Store } from '../stores/store.entity.js';
 import { StoreAssignment } from '../assignments/store-assignment.entity.js';
 import { User, UserRole } from '../users/user.entity.js';
@@ -20,6 +24,7 @@ export interface RequestBody {
   neededBy?: string;
   items?: string[];
   notes?: string;
+  urgency?: RequestUrgency;
 }
 
 @Injectable()
@@ -66,6 +71,10 @@ export class RequestsService {
     if (!body.storeId) throw new BadRequestException('storeId is required');
     if (!Array.isArray(body.items) || body.items.length === 0)
       throw new BadRequestException('at least one item is required');
+    if (body.urgency !== undefined && !Object.values(RequestUrgency).includes(body.urgency))
+      throw new BadRequestException(
+        `urgency must be one of: ${Object.values(RequestUrgency).join(', ')}`,
+      );
     const store = await this.stores.findOne({ where: { id: body.storeId } });
     if (!store) throw new BadRequestException(`Unknown store ${body.storeId}`);
     if (caller.role === UserRole.SUPERVISOR || caller.role === UserRole.USER) {
@@ -82,6 +91,7 @@ export class RequestsService {
         neededBy: body.neededBy || null,
         items: body.items.map((i) => String(i).trim()).filter(Boolean),
         notes: body.notes?.trim() || null,
+        urgency: body.urgency ?? RequestUrgency.MEDIUM,
       }),
     );
     // Not awaited: the store gets its confirmation without waiting on the mail provider.

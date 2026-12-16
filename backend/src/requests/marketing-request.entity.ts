@@ -15,6 +15,12 @@ export enum RequestStatus {
   DONE = 'done',
 }
 
+export enum RequestUrgency {
+  LOW = 'low',
+  MEDIUM = 'medium',
+  HIGH = 'high',
+}
+
 @Entity('marketing_requests')
 export class MarketingRequest {
   @PrimaryGeneratedColumn('uuid')
@@ -39,6 +45,9 @@ export class MarketingRequest {
 
   @Column({ type: 'text', nullable: true })
   notes: string | null;
+
+  @Column({ type: 'enum', enum: RequestUrgency, default: RequestUrgency.MEDIUM })
+  urgency: RequestUrgency;
 
   @Column({ type: 'enum', enum: RequestStatus, default: RequestStatus.NEW })
   status: RequestStatus;
