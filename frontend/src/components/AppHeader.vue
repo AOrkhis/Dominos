@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DominoLogo from './DominoLogo.vue'
 import { useAuth } from '@/lib/auth'
 
 const open = ref(false)
+const requestMenuOpen = ref(false)
 const router = useRouter()
+const route = useRoute()
 const { user, isLoggedIn, logout } = useAuth()
 
 const roleLabels: Record<string, string> = {
@@ -18,6 +20,7 @@ const roleLabels: Record<string, string> = {
 // Every signed-in role gets a dashboard — scoped by role inside the view.
 const hasDashboard = computed(() => isLoggedIn.value)
 const dashboardLabel = computed(() => (user.value?.role === 'user' ? 'My Store' : 'Admin'))
+const isRequestActive = computed(() => ['/request', '/hr-request'].includes(route.path))
 
 const onLogout = () => {
   logout()
@@ -29,8 +32,6 @@ const links = [
   { to: '/calendar', label: 'Marketing Calendar' },
   { to: '/stores', label: 'Store Report' },
   { to: '/materials', label: 'Marketing Material' },
-  { to: '/request', label: 'Requests' },
-  { to: '/contest', label: 'Upsell Contest' },
 ]
 </script>
 
@@ -79,6 +80,54 @@ const links = [
             active-class="!bg-brand-600 !text-white"
           >
             {{ link.label }}
+          </RouterLink>
+          <div class="relative">
+            <button
+              type="button"
+              :aria-expanded="requestMenuOpen"
+              aria-haspopup="true"
+              :class="[
+                'flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium transition',
+                isRequestActive || requestMenuOpen
+                  ? 'bg-brand-600 text-white'
+                  : 'text-slate-600 hover:bg-brand-50 hover:text-brand-700',
+              ]"
+              @click="requestMenuOpen = !requestMenuOpen"
+              @keydown.esc="requestMenuOpen = false"
+            >
+              Requests
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <div
+              v-if="requestMenuOpen"
+              class="absolute top-full left-0 z-50 mt-2 min-w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+            >
+              <RouterLink
+                to="/request"
+                class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
+                active-class="!bg-brand-600 !text-white"
+                @click="requestMenuOpen = false"
+              >
+                Marketing Requests
+              </RouterLink>
+              <RouterLink
+                to="/hr-request"
+                class="mt-1 block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
+                active-class="!bg-brand-600 !text-white"
+                @click="requestMenuOpen = false"
+              >
+                HR Requests
+              </RouterLink>
+            </div>
+          </div>
+          <RouterLink
+            to="/contest"
+            class="rounded-full px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+            active-class="!bg-brand-600 !text-white"
+          >
+            Upsell Contest
           </RouterLink>
           <RouterLink
             v-if="hasDashboard"
@@ -138,6 +187,51 @@ const links = [
           @click="open = false"
         >
           {{ link.label }}
+        </RouterLink>
+        <div class="rounded-lg">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
+            :aria-expanded="requestMenuOpen"
+            @click="requestMenuOpen = !requestMenuOpen"
+          >
+            Requests
+            <svg
+              :class="['h-4 w-4 transition-transform', requestMenuOpen && 'rotate-180']"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div v-if="requestMenuOpen" class="ml-3 border-l border-slate-200 pl-3">
+            <RouterLink
+              to="/request"
+              class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+              active-class="!bg-brand-600 !text-white"
+              @click="open = false; requestMenuOpen = false"
+            >
+              Marketing Requests
+            </RouterLink>
+            <RouterLink
+              to="/hr-request"
+              class="mt-1 block rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+              active-class="!bg-brand-600 !text-white"
+              @click="open = false; requestMenuOpen = false"
+            >
+              HR Requests
+            </RouterLink>
+          </div>
+        </div>
+        <RouterLink
+          to="/contest"
+          class="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
+          active-class="!bg-brand-600 !text-white"
+          @click="open = false"
+        >
+          Upsell Contest
         </RouterLink>
         <RouterLink
           v-if="hasDashboard"
