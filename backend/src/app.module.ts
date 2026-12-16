@@ -6,6 +6,7 @@ import { createObserveModule } from '@nestjs/observe';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AnnouncementsModule } from './announcements/announcements.module.js';
 import { AssignmentsModule } from './assignments/assignments.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { SESSION_IDLE, SESSION_MAX } from './auth/session-policy.js';
@@ -53,6 +54,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     MailModule.forRootAsync({ inject: [ConfigService], useFactory: mailOptions }),
     AuthModule,
+    AnnouncementsModule,
     UsersModule,
     StoresModule,
     AssignmentsModule,

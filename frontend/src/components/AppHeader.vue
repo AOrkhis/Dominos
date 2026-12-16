@@ -81,6 +81,14 @@ const links = [
             {{ link.label }}
           </RouterLink>
           <RouterLink
+            v-if="isLoggedIn"
+            to="/announcements"
+            class="rounded-full px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+            active-class="!bg-brand-600 !text-white"
+          >
+            Announcements
+          </RouterLink>
+          <RouterLink
             v-if="hasDashboard"
             to="/admin"
             class="rounded-full bg-brand-900 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-brand-800"
@@ -138,6 +146,15 @@ const links = [
           @click="open = false"
         >
           {{ link.label }}
+        </RouterLink>
+        <RouterLink
+          v-if="isLoggedIn"
+          to="/announcements"
+          class="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
+          active-class="!bg-brand-600 !text-white"
+          @click="open = false"
+        >
+          Announcements
         </RouterLink>
         <RouterLink
           v-if="hasDashboard"
