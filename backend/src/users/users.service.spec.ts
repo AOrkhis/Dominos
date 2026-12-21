@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { PasswordHasher } from '@nestjs/authentication';
 import type { ConfigService } from '@nestjs/config';
 import type { DataSource, Repository } from 'typeorm';
@@ -12,8 +12,17 @@ describe('UsersService account updates', () => {
     findOne: vi.fn(),
     save: vi.fn(),
     delete: vi.fn(),
+    createQueryBuilder: vi.fn(),
   };
-  const passwordHasher = { hash: vi.fn() };
+  const passwordHasher = { hash: vi.fn(), verify: vi.fn() };
+  const queryBuilder = {
+    addSelect: vi.fn(),
+    where: vi.fn(),
+    getOne: vi.fn(),
+  };
+  queryBuilder.addSelect.mockReturnValue(queryBuilder);
+  queryBuilder.where.mockReturnValue(queryBuilder);
+  queryBuilder.getOne.mockResolvedValue(null);
   // Runs the transaction callback with a manager backed by the same repo mocks.
   const dataSource = {
     transaction: vi.fn(async (work: (m: unknown) => Promise<unknown>) =>
@@ -29,6 +38,9 @@ describe('UsersService account updates', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     records.clear();
+    queryBuilder.addSelect.mockReturnValue(queryBuilder);
+    queryBuilder.where.mockReturnValue(queryBuilder);
+    usersRepo.createQueryBuilder.mockReturnValue(queryBuilder);
     usersRepo.findOne.mockImplementation(async ({ where }: { where: { id: string } }) => {
       const saved = records.get(where.id);
       if (!saved) return null;
@@ -57,6 +69,7 @@ describe('UsersService account updates', () => {
       return saved;
     });
     passwordHasher.hash.mockResolvedValue('hashed-password');
+    passwordHasher.verify.mockResolvedValue(true);
     service = new UsersService(
       usersRepo as unknown as Repository<User>,
       dataSource as unknown as DataSource,
@@ -92,8 +105,47 @@ describe('UsersService account updates', () => {
       email: 'updated@example.com',
       passwordHash: 'hashed-password',
     });
+
     expect(updated).toMatchObject({ name: 'Updated Name', email: 'updated@example.com' });
     expect(updated).not.toHaveProperty('passwordHash');
+  });
+
+  it('requires and verifies the current password for self-service password changes', async () => {
+    addUser('user-1', UserRole.SUPERVISOR);
+    queryBuilder.getOne.mockResolvedValue({
+      id: 'user-1',
+      passwordHash: 'stored-hash',
+    });
+    const caller = { id: 'user-1', role: UserRole.SUPERVISOR } as User;
+
+    await service.updateOwnProfile(
+      { currentPassword: 'old-password', newPassword: 'new-password' },
+      caller,
+    );
+
+    expect(passwordHasher.verify).toHaveBeenCalledWith(
+      'old-password',
+      'stored-hash',
+    );
+    expect(passwordHasher.hash).toHaveBeenCalledWith('new-password');
+    expect(records.get('user-1')?.passwordHash).toBe('hashed-password');
+  });
+
+  it('rejects a self-service password change with an incorrect current password', async () => {
+    addUser('user-1', UserRole.USER);
+    queryBuilder.getOne.mockResolvedValue({
+      id: 'user-1',
+      passwordHash: 'stored-hash',
+    });
+    passwordHasher.verify.mockResolvedValue(false);
+
+    await expect(
+      service.updateOwnProfile(
+        { currentPassword: 'wrong-password', newPassword: 'new-password' },
+        { id: 'user-1', role: UserRole.USER } as User,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(usersRepo.save).not.toHaveBeenCalled();
   });
 
   it('prevents an admin from modifying another admin', async () => {

@@ -141,12 +141,16 @@ const links = [
 
         <div class="flex items-center gap-3">
           <div v-if="isLoggedIn && user" class="hidden items-center gap-3 sm:flex">
-            <div class="text-right leading-tight">
+            <RouterLink
+              to="/profile"
+              class="text-right leading-tight transition hover:text-brand-700"
+              active-class="text-brand-700"
+            >
               <p class="text-sm font-bold text-slate-800">{{ user.name }}</p>
               <p class="text-[11px] font-semibold tracking-wide text-brand-600 uppercase">
                 {{ roleLabels[user.role] ?? user.role }}
               </p>
-            </div>
+            </RouterLink>
             <button
               class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-accent-500 hover:text-accent-600"
               @click="onLogout"
@@ -240,6 +244,15 @@ const links = [
           @click="open = false"
         >
           {{ dashboardLabel }} Dashboard
+        </RouterLink>
+        <RouterLink
+          v-if="isLoggedIn"
+          to="/profile"
+          class="mt-2 block rounded-lg px-3 py-2.5 text-center text-sm font-bold text-brand-700 transition hover:bg-brand-50"
+          active-class="!bg-brand-600 !text-white"
+          @click="open = false"
+        >
+          My Profile
         </RouterLink>
         <RouterLink
           v-if="!isLoggedIn"

@@ -17,6 +17,13 @@ import { User, UserPosition, UserRole } from './user.entity.js';
 const ROLES = Object.values(UserRole);
 const POSITIONS = Object.values(UserPosition);
 
+export interface OwnProfileUpdate {
+  name?: string;
+  email?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+
 @Injectable()
 export class UsersService implements OnApplicationBootstrap {
   private readonly logger = new Logger(UsersService.name);
@@ -87,6 +94,59 @@ export class UsersService implements OnApplicationBootstrap {
     });
     if (!user) throw new NotFoundException(`User ${id} not found`);
     return user;
+  }
+
+  findOwnProfile(caller: User): Promise<User> {
+    return this.findOne(caller.id);
+  }
+
+  async updateOwnProfile(body: OwnProfileUpdate, caller: User): Promise<User> {
+    const user = await this.findOne(caller.id);
+    let changed = false;
+
+    if (body.name !== undefined) {
+      if (typeof body.name !== 'string' || !body.name.trim())
+        throw new BadRequestException('name cannot be empty');
+      user.name = body.name.trim();
+      changed = true;
+    }
+    if (body.email !== undefined) {
+      if (typeof body.email !== 'string' || !body.email.trim().includes('@'))
+        throw new BadRequestException('a valid email is required');
+      user.email = body.email.trim().toLowerCase();
+      changed = true;
+    }
+
+    if (body.newPassword !== undefined) {
+      if (typeof body.newPassword !== 'string' || body.newPassword.length < 8)
+        throw new BadRequestException('password must be at least 8 characters');
+      if (!body.currentPassword)
+        throw new BadRequestException('currentPassword is required to change your password');
+      const account = await this.users
+        .createQueryBuilder('user')
+        .addSelect('user.passwordHash')
+        .where('user.id = :id', { id: caller.id })
+        .getOne();
+      if (!account)
+        throw new NotFoundException(`User ${caller.id} not found`);
+      if (!(await this.passwordHasher.verify(body.currentPassword, account.passwordHash)))
+        throw new BadRequestException('Current password is incorrect');
+      user.passwordHash = await this.passwordHasher.hash(body.newPassword);
+      changed = true;
+    } else if (body.currentPassword !== undefined) {
+      throw new BadRequestException('newPassword is required to change your password');
+    }
+
+    if (!changed)
+      throw new BadRequestException('At least one profile field must be provided');
+    try {
+      await this.users.save(user);
+    } catch (e) {
+      if (e instanceof QueryFailedError && e.message.includes('Duplicate'))
+        throw new ConflictException('email is already registered');
+      throw e;
+    }
+    return this.findOne(caller.id);
   }
 
   /** findOne + supervisor scope: only self or users sharing an assigned store. */

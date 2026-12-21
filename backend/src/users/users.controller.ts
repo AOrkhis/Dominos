@@ -12,7 +12,7 @@ import {
 import { CurrentUser } from '@nestjs/authentication';
 import { ADMIN_ROLES, MANAGER_ROLES, Roles, RolesGuard } from '../auth/roles.js';
 import { User } from './user.entity.js';
-import { UsersService } from './users.service.js';
+import { UsersService, type OwnProfileUpdate } from './users.service.js';
 
 /**
  * Read/create: admins + supervisors (supervisors are scoped to their
@@ -23,6 +23,19 @@ import { UsersService } from './users.service.js';
 @UseGuards(RolesGuard)
 export class UsersController {
   constructor(private readonly users: UsersService) {}
+
+  @Get('me')
+  findOwnProfile(@CurrentUser() caller: User) {
+    return this.users.findOwnProfile(caller);
+  }
+
+  @Patch('me')
+  updateOwnProfile(
+    @Body() body: OwnProfileUpdate,
+    @CurrentUser() caller: User,
+  ) {
+    return this.users.updateOwnProfile(body, caller);
+  }
 
   @Get()
   @Roles(...MANAGER_ROLES)

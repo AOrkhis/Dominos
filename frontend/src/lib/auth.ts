@@ -59,6 +59,12 @@ export function useAuth() {
   const user = computed(() => state.auth?.user ?? null)
   const isLoggedIn = computed(() => state.auth !== null)
 
+  function updateProfile(profile: Pick<AuthUser, 'name' | 'email'>) {
+    if (!state.auth) return
+    state.auth.user = { ...state.auth.user, ...profile }
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state.auth))
+  }
+
   async function login(email: string, password: string) {
     const res = await apiPost<LoginResponse>('/auth/login', { email, password })
     const now = Date.now()
@@ -93,5 +99,5 @@ export function useAuth() {
     return was
   }
 
-  return { user, isLoggedIn, login, logout, sessionLive, consumeExpired }
+  return { user, isLoggedIn, login, logout, updateProfile, sessionLive, consumeExpired }
 }
