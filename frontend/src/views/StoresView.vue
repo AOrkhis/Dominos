@@ -2,31 +2,52 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
-import { getStoreStats, type Store } from '@/data/stores'
+import type { Store } from '@/data/stores'
 import { apiGet } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 
+interface MarketingVisitSummary {
+  storeId: number
+  visitCount: number
+  lastVisitAt: string | null
+}
+
 const { user } = useAuth()
 const stores = ref<Store[]>([])
+const summaries = ref<MarketingVisitSummary[]>([])
 const live = ref(false)
 const loading = ref(true)
 const loadError = ref('')
 // The API returns all stores for admins and assigned stores for other roles.
-const scoped = computed(() => ['supervisor', 'user'].includes(user.value?.role ?? ''))
+const scoped = computed(
+  () =>
+    ['supervisor', 'user'].includes(user.value?.role ?? '') ||
+    user.value?.position === 'Marketing',
+)
 
 onMounted(async () => {
   try {
-    const api = await apiGet<{ id: number; name: string; region: string }[]>(
-      '/stores/mine',
-    )
+    const [api, visitSummaries] = await Promise.all([
+      apiGet<{ id: number; name: string; region: string }[]>('/stores/mine'),
+      apiGet<MarketingVisitSummary[]>('/marketing-visits/summary'),
+    ])
     stores.value = api.map((s) => ({ id: s.id, city: s.name, region: s.region }))
+    summaries.value = visitSummaries
     live.value = true
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : 'Unable to load store assignments.'
+    loadError.value =
+      error instanceof Error ? error.message : 'Unable to load store visit reports.'
   } finally {
     loading.value = false
   }
 })
+
+const summaryForStore = (storeId: number) =>
+  summaries.value.find((summary) => summary.storeId === storeId)
+const formatDate = (value: string | null | undefined) =>
+  value
+    ? new Date(value).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'No visits yet'
 
 const query = ref('')
 const region = ref('all')
@@ -45,9 +66,9 @@ const filtered = computed(() => {
 
 <template>
   <PageHeader
-    eyebrow="Performance"
+    eyebrow="Marketing visits"
     title="Store Report"
-    description="Quick access to sales, orders and upsell performance for every store in the network. Pick yours."
+    description="Review marketing visit history and score trends for the stores you can access."
   />
 
   <section class="mx-auto max-w-7xl px-4 py-12 sm:px-6">
@@ -87,7 +108,7 @@ const filtered = computed(() => {
         ]"
       >
         <span :class="['h-2 w-2 rounded-full', live ? 'bg-emerald-500' : 'bg-slate-400']" />
-        {{ live ? 'Live — API' : 'Demo data' }}
+        {{ live ? 'Live visit reports' : 'Loading visit reports' }}
       </span>
       <span
         v-if="scoped"
@@ -118,11 +139,12 @@ const filtered = computed(() => {
             <p class="text-xs text-slate-400">{{ store.region }}</p>
           </div>
           <span class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
-            {{ getStoreStats(store.id).upsellRate }}% upsell
+            {{ summaryForStore(store.id)?.visitCount ?? 0 }}
+            {{ summaryForStore(store.id)?.visitCount === 1 ? 'visit' : 'visits' }}
           </span>
         </div>
         <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-          <span>${{ getStoreStats(store.id).weeklySales.toLocaleString() }} / wk</span>
+          <span>Last visit · {{ formatDate(summaryForStore(store.id)?.lastVisitAt) }}</span>
           <span class="inline-flex items-center gap-1 font-semibold text-brand-600">
             Report
             <svg class="h-3.5 w-3.5 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">

@@ -2,67 +2,133 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
-import { getStoreStats, getWeeklySeries } from '@/data/stores'
 import { apiGet } from '@/lib/api'
+
+interface VisitAnswer {
+  criterionId: string
+  label: string
+  result: 'coached' | 'pass' | 'setback'
+  notes: string
+}
+
+interface MarketingVisit {
+  id: string
+  storeId: number
+  answers: VisitAnswer[]
+  score: number
+  submittedByName: string
+  createdAt: string
+}
+
+interface StoreInfo {
+  id: number
+  name: string
+  region: string
+}
+
+interface ChartPoint {
+  x: number
+  y: number
+  visit: MarketingVisit
+}
 
 const route = useRoute()
 const storeId = computed(() => Number(route.params.id))
-const store = ref<{ id: number; city: string; region: string } | null>(null)
-const stats = computed(() => (store.value ? getStoreStats(storeId.value) : null))
+const store = ref<StoreInfo | null>(null)
+const visits = ref<MarketingVisit[]>([])
 const accessChecked = ref(false)
 const hasAccess = ref(false)
 const accessError = ref('')
+const now = ref(Date.now())
 
-watch(storeId, async (id) => {
-  accessChecked.value = false
-  hasAccess.value = false
-  accessError.value = ''
-  store.value = null
-  try {
-    const assignedStores = await apiGet<{ id: number; name: string; region: string }[]>(
-      '/stores/mine',
-    )
-    const assignedStore = assignedStores.find((assigned) => assigned.id === id)
-    hasAccess.value = Boolean(assignedStore)
-    if (assignedStore) {
-      store.value = {
-        id: assignedStore.id,
-        city: assignedStore.name,
-        region: assignedStore.region,
+watch(
+  storeId,
+  async (id) => {
+    accessChecked.value = false
+    hasAccess.value = false
+    accessError.value = ''
+    store.value = null
+    visits.value = []
+    try {
+      const assignedStores = await apiGet<StoreInfo[]>('/stores/mine')
+      const assignedStore = assignedStores.find((assigned) => assigned.id === id)
+      if (!assignedStore) {
+        accessChecked.value = true
+        return
       }
+      hasAccess.value = true
+      store.value = assignedStore
+      visits.value = await apiGet<MarketingVisit[]>(`/marketing-visits/${id}`)
+      now.value = Date.now()
+    } catch (error) {
+      accessError.value =
+        error instanceof Error ? error.message : 'Unable to load the marketing visit report.'
+    } finally {
+      accessChecked.value = true
     }
-  } catch (error) {
-    accessError.value = error instanceof Error ? error.message : 'Unable to verify your store assignments.'
-  } finally {
-    accessChecked.value = true
-  }
-}, { immediate: true })
-
-const series = computed(() => (store.value ? getWeeklySeries(storeId.value) : []))
-const maxSale = computed(() => Math.max(...series.value, 1))
-
-const kpis = computed(() =>
-  stats.value
-    ? [
-        { label: 'Weekly sales', value: `$${stats.value.weeklySales.toLocaleString()}`, trend: stats.value.salesTrend, good: 'up' },
-        { label: 'Orders / week', value: stats.value.orders.toLocaleString(), trend: stats.value.ordersTrend, good: 'up' },
-        { label: 'Avg. ticket', value: `$${stats.value.avgTicket.toFixed(2)}`, trend: null, good: 'up' },
-        { label: 'Upsell rate', value: `${stats.value.upsellRate}%`, trend: null, good: 'up' },
-        { label: 'Google rating', value: `${stats.value.rating} / 5`, trend: null, good: 'up' },
-        { label: 'Upsell rank', value: `#${stats.value.rank} of 28`, trend: null, good: 'up' },
-      ]
-    : [],
+  },
+  { immediate: true },
 )
+
+const twoMonthsAgo = computed(() => {
+  const date = new Date(now.value)
+  date.setMonth(date.getMonth() - 2)
+  return date.getTime()
+})
+
+const chartVisits = computed(() =>
+  visits.value
+    .filter((visit) => {
+      const timestamp = new Date(visit.createdAt).getTime()
+      return timestamp >= twoMonthsAgo.value && timestamp <= now.value
+    })
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+)
+
+const chartPoints = computed<ChartPoint[]>(() =>
+  chartVisits.value.map((visit) => {
+    const timestamp = new Date(visit.createdAt).getTime()
+    const x = 48 + ((timestamp - twoMonthsAgo.value) / (now.value - twoMonthsAgo.value)) * 684
+    const y = 24 + ((100 - visit.score) / 100) * 170
+    return { x, y, visit }
+  }),
+)
+
+const chartLine = computed(() =>
+  chartPoints.value.map(({ x, y }) => `${x},${y}`).join(' '),
+)
+
+const scoreTicks = [100, 75, 50, 25, 0]
+const scoreY = (score: number) => 24 + ((100 - score) / 100) * 170
+const formatDate = (value: string | number) =>
+  new Date(value).toLocaleDateString('en-CA', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+const formatDateTime = (value: string) =>
+  new Date(value).toLocaleString('en-CA', { dateStyle: 'long', timeStyle: 'short' })
+const resultMeta = {
+  coached: { label: 'Coached', chip: 'bg-blue-100 text-blue-800' },
+  pass: { label: 'Pass', chip: 'bg-emerald-100 text-emerald-800' },
+  setback: { label: 'Setback', chip: 'bg-red-100 text-red-800' },
+}
+const scoreMeta = (score: number) =>
+  score >= 90
+    ? 'bg-emerald-100 text-emerald-800'
+    : score >= 70
+      ? 'bg-amber-100 text-amber-800'
+      : 'bg-red-100 text-red-800'
 </script>
 
 <template>
   <section v-if="!accessChecked" class="mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
-    <p class="text-slate-600">Verifying store access…</p>
+    <p class="text-slate-600">Loading store visit history…</p>
   </section>
 
   <section v-else-if="accessError" class="mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
     <h1 class="font-display text-3xl font-extrabold text-slate-900">Report unavailable</h1>
-    <p class="mt-4 text-slate-600">We couldn't verify your store assignments: {{ accessError }}</p>
+    <p class="mt-4 text-slate-600">We couldn't load this store's marketing visit history: {{ accessError }}</p>
     <RouterLink to="/stores" class="mt-8 inline-block font-semibold text-brand-600">
       Back to Store Reports
     </RouterLink>
@@ -76,11 +142,11 @@ const kpis = computed(() =>
     </RouterLink>
   </section>
 
-  <template v-else-if="store && stats">
+  <template v-else-if="store">
     <PageHeader
       :eyebrow="`Store Report — ${store.region}`"
       :title="`Store ${store.id}`"
-      :description="`${store.city} · Weekly snapshot. Demo data — connect your reporting API for live numbers.`"
+      :description="`${store.name} · Marketing visit history and submitted scores.`"
     >
       <RouterLink
         to="/stores"
@@ -93,109 +159,137 @@ const kpis = computed(() =>
       </RouterLink>
     </PageHeader>
 
-    <section class="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-      <!-- KPI cards -->
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <div
-          v-for="kpi in kpis"
-          :key="kpi.label"
-          class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-        >
-          <p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">{{ kpi.label }}</p>
-          <p class="font-display mt-2 text-2xl font-extrabold text-slate-900">{{ kpi.value }}</p>
-          <p
-            v-if="kpi.trend !== null"
-            :class="[
-              'mt-1 inline-flex items-center gap-1 text-xs font-bold',
-              kpi.trend >= 0 ? 'text-emerald-600' : 'text-accent-500',
-            ]"
-          >
-            <svg
-              class="h-3.5 w-3.5"
-              :class="kpi.trend < 0 && 'rotate-180'"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            >
-              <path d="M7 17 17 7m0 0H8m9 0v9" />
-            </svg>
-            {{ Math.abs(kpi.trend) }}% vs last week
+    <main class="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6">
+      <section class="grid gap-4 sm:grid-cols-3">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p class="text-xs font-bold tracking-wider text-slate-500 uppercase">Total visits</p>
+          <p class="font-display mt-2 text-3xl font-extrabold text-brand-800">{{ visits.length }}</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p class="text-xs font-bold tracking-wider text-slate-500 uppercase">Latest score</p>
+          <p class="font-display mt-2 text-3xl font-extrabold text-brand-800">
+            {{ visits[0] ? `${visits[0].score}%` : '—' }}
           </p>
         </div>
-      </div>
-
-      <!-- Sales chart -->
-      <div class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-display text-xl font-bold text-slate-900">Sales — last 8 weeks</h2>
-          <span class="text-xs font-medium text-slate-400">Gross sales, demo data</span>
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p class="text-xs font-bold tracking-wider text-slate-500 uppercase">Most recent visit</p>
+          <p class="font-display mt-2 text-lg font-bold text-slate-900">
+            {{ visits[0] ? formatDate(visits[0].createdAt) : 'No visits yet' }}
+          </p>
         </div>
-        <div class="mt-8 flex h-56 items-end gap-3 sm:gap-5">
-          <div
-            v-for="(sale, i) in series"
-            :key="i"
-            class="group flex h-full flex-1 flex-col items-center gap-2"
+      </section>
+
+      <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-bold tracking-[0.16em] text-brand-600 uppercase">Performance trend</p>
+            <h2 class="font-display mt-1 text-xl font-bold text-slate-900">Marketing visit scores</h2>
+            <p class="mt-1 text-sm text-slate-500">Each point is a submitted visit from the past two months.</p>
+          </div>
+          <span class="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700">
+            {{ chartVisits.length }} {{ chartVisits.length === 1 ? 'visit' : 'visits' }}
+          </span>
+        </div>
+
+        <div
+          v-if="chartVisits.length"
+          class="mt-6 overflow-x-auto"
+        >
+          <svg
+            viewBox="0 0 760 250"
+            class="min-w-[620px] w-full"
+            role="img"
+            :aria-label="`Marketing visit score chart for store ${store.id} over the past two months`"
           >
-            <span class="text-[10px] font-bold text-slate-500 opacity-0 transition group-hover:opacity-100">
-              ${{ (sale / 1000).toFixed(1) }}k
-            </span>
-            <!-- Bars need a definite-height track: % heights resolve against it. -->
-            <div class="flex w-full flex-1 items-end">
-              <div
-                :class="[
-                  'w-full rounded-t-lg transition group-hover:opacity-80',
-                  i === series.length - 1 ? 'bg-accent-500' : 'bg-brand-600',
-                ]"
-                :style="{ height: `${(sale / maxSale) * 100}%` }"
+            <g v-for="tick in scoreTicks" :key="tick">
+              <line
+                x1="48"
+                x2="732"
+                :y1="scoreY(tick)"
+                :y2="scoreY(tick)"
+                stroke="#e2e8f0"
+                stroke-dasharray="4 5"
               />
-            </div>
-            <span class="text-[10px] font-medium text-slate-400">
-              {{ i === series.length - 1 ? 'Now' : `W-${series.length - 1 - i}` }}
-            </span>
-          </div>
+              <text x="36" :y="scoreY(tick) + 4" text-anchor="end" fill="#64748b" font-size="11">
+                {{ tick }}
+              </text>
+            </g>
+            <polyline
+              v-if="chartPoints.length > 1"
+              :points="chartLine"
+              fill="none"
+              stroke="#006491"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <g v-for="point in chartPoints" :key="point.visit.id">
+              <circle :cx="point.x" :cy="point.y" r="6" fill="#fff" stroke="#006491" stroke-width="3">
+                <title>{{ point.visit.score }}% · {{ formatDate(point.visit.createdAt) }}</title>
+              </circle>
+            </g>
+            <text x="48" y="228" fill="#64748b" font-size="11">{{ formatDate(twoMonthsAgo) }}</text>
+            <text x="732" y="228" text-anchor="end" fill="#64748b" font-size="11">Today</text>
+            <text x="12" y="18" fill="#64748b" font-size="10">Score</text>
+          </svg>
         </div>
-      </div>
+        <div v-else class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center">
+          <p class="font-semibold text-slate-700">No marketing visits in the past two months</p>
+          <p class="mt-1 text-sm text-slate-500">Submitted visit scores will appear here over time.</p>
+        </div>
+      </section>
 
-      <!-- Actions -->
-      <div class="mt-8 grid gap-4 sm:grid-cols-2">
-        <RouterLink
-          to="/request"
-          class="group flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-brand-400 hover:shadow-lg"
-        >
+      <section>
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h3 class="font-display font-bold text-slate-900">Order marketing materials</h3>
-            <p class="mt-1 text-sm text-slate-600">Signage, coupons, box toppers for store {{ store.id }}.</p>
+            <p class="text-xs font-bold tracking-[0.16em] text-brand-600 uppercase">Visit log</p>
+            <h2 class="font-display mt-1 text-xl font-bold text-slate-900">History</h2>
           </div>
-          <svg class="h-5 w-5 text-brand-600 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M5 12h14m-6-6 6 6-6 6" />
-          </svg>
-        </RouterLink>
-        <RouterLink
-          to="/contest"
-          class="group flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-brand-400 hover:shadow-lg"
-        >
-          <div>
-            <h3 class="font-display font-bold text-slate-900">Upsell contest standing</h3>
-            <p class="mt-1 text-sm text-slate-600">Ranked #{{ stats.rank }} of 28 stores — see the leaderboard.</p>
-          </div>
-          <svg class="h-5 w-5 text-brand-600 transition group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M5 12h14m-6-6 6 6-6 6" />
-          </svg>
-        </RouterLink>
-      </div>
-    </section>
+          <p class="text-sm text-slate-500">
+            {{ visits.length }} {{ visits.length === 1 ? 'visit submitted' : 'visits submitted' }}
+          </p>
+        </div>
+
+        <div v-if="!visits.length" class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+          <h3 class="font-display text-lg font-bold text-slate-900">No visits recorded yet</h3>
+          <p class="mt-2 text-sm text-slate-500">Submitted marketing visits will appear in this history.</p>
+        </div>
+
+        <div v-else class="space-y-4">
+          <article
+            v-for="visit in visits"
+            :key="visit.id"
+            class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+              <div>
+                <p class="font-display font-bold text-slate-900">{{ formatDateTime(visit.createdAt) }}</p>
+                <p class="mt-1 text-xs text-slate-500">Submitted by {{ visit.submittedByName }}</p>
+              </div>
+              <span :class="['rounded-full px-4 py-2 text-sm font-extrabold', scoreMeta(visit.score)]">
+                {{ visit.score }}%
+              </span>
+            </div>
+            <div class="grid gap-2 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
+              <div
+                v-for="answer in visit.answers"
+                :key="answer.criterionId"
+                class="rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <p class="text-sm font-semibold text-slate-800">{{ answer.label }}</p>
+                  <span :class="['shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold', resultMeta[answer.result].chip]">
+                    {{ resultMeta[answer.result].label }}
+                  </span>
+                </div>
+                <p v-if="answer.notes" class="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-600">
+                  {{ answer.notes }}
+                </p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
   </template>
-
-  <section v-else class="mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
-    <h1 class="font-display text-4xl font-extrabold text-slate-900">Store not found</h1>
-    <p class="mt-4 text-slate-600">Store {{ storeId }} isn't in the network. Double-check the number.</p>
-    <RouterLink
-      to="/stores"
-      class="mt-8 inline-block rounded-full bg-brand-600 px-7 py-3 text-sm font-bold text-white transition hover:bg-brand-700"
-    >
-      Back to Store Report
-    </RouterLink>
-  </section>
 </template>

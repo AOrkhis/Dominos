@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { SESSION_IDLE, SESSION_MAX } from './auth/session-policy.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
 import { ContestsModule } from './contests/contests.module.js';
+import { MarketingVisitsModule } from './marketing-visits/marketing-visits.module.js';
 import { mailOptions } from './mail/mail.config.js';
 import { MaterialsModule } from './materials/materials.module.js';
 import { RequestsModule } from './requests/requests.module.js';
@@ -59,6 +60,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CampaignsModule,
     MaterialsModule,
     ContestsModule,
+    MarketingVisitsModule,
     RequestsModule,
   ],
   controllers: [AppController],

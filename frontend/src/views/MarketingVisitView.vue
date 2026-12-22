@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
-import { apiGet } from '@/lib/api'
+import { apiGet, apiPost } from '@/lib/api'
 
 interface ApiStore {
   id: number
@@ -32,6 +33,9 @@ const resultOptions: { value: Exclude<VisitResult, ''>; label: string }[] = [
 const stores = ref<ApiStore[]>([])
 const selectedStore = ref('')
 const storeLoadError = ref('')
+const submitError = ref('')
+const submitting = ref(false)
+const router = useRouter()
 const answers = reactive(
   Object.fromEntries(
     criteria.map(({ id }) => [id, { result: '' as VisitResult, notes: '' }]),
@@ -51,6 +55,39 @@ const scoreTone = computed(() => {
   if (score.value >= 70) return 'text-amber-700 bg-amber-50 border-amber-200'
   return 'text-red-700 bg-red-50 border-red-200'
 })
+const canSubmit = computed(
+  () => Boolean(selectedStore.value) && completedCount.value === criteria.length && !submitting.value,
+)
+
+async function submitVisit() {
+  submitError.value = ''
+  if (!selectedStore.value) {
+    submitError.value = 'Select a store before submitting the visit.'
+    return
+  }
+  if (completedCount.value !== criteria.length) {
+    submitError.value = 'Choose a result for each of the 10 store standards.'
+    return
+  }
+
+  submitting.value = true
+  try {
+    const saved = await apiPost<{ storeId: number }>('/marketing-visits', {
+      storeId: Number(selectedStore.value),
+      answers: criteria.map(({ id }) => ({
+        criterionId: id,
+        result: answers[id].result,
+        notes: answers[id].notes,
+      })),
+    })
+    await router.push(`/stores/${saved.storeId}`)
+  } catch (error) {
+    submitError.value =
+      error instanceof Error ? error.message : 'Unable to submit the marketing visit.'
+  } finally {
+    submitting.value = false
+  }
+}
 
 onMounted(async () => {
   try {
@@ -205,14 +242,24 @@ onMounted(async () => {
           recorded · score {{ score }}%
         </p>
       </div>
+      <div class="flex flex-col items-start gap-2 sm:items-end">
+        <p v-if="submitError" role="alert" class="text-sm font-semibold text-red-600">
+          {{ submitError }}
+        </p>
       <button
         type="button"
-        disabled
-        class="cursor-not-allowed rounded-full bg-slate-300 px-7 py-3.5 text-sm font-bold text-slate-500 shadow-none"
-        title="Sending this form is not enabled yet"
+        :disabled="!canSubmit"
+        :class="[
+          'rounded-full px-7 py-3.5 text-sm font-bold shadow-sm transition',
+          canSubmit
+            ? 'bg-brand-700 text-white hover:bg-brand-800'
+            : 'cursor-not-allowed bg-slate-300 text-slate-500 shadow-none',
+        ]"
+        @click="submitVisit"
       >
-        Send visit
+        {{ submitting ? 'Submitting…' : 'Submit visit' }}
       </button>
+      </div>
     </section>
   </main>
 </template>
