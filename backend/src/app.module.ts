@@ -7,6 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AssignmentsModule } from './assignments/assignments.module.js';
+import { AnnouncementsModule } from './announcements/announcements.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { SESSION_IDLE, SESSION_MAX } from './auth/session-policy.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
@@ -57,6 +58,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     StoresModule,
     AssignmentsModule,
+    AnnouncementsModule,
     CampaignsModule,
     MaterialsModule,
     ContestsModule,

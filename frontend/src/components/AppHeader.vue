@@ -84,6 +84,7 @@ const links = [
   { to: '/calendar', label: 'Marketing Calendar' },
   { to: '/stores', label: 'Store Report' },
   { to: '/materials', label: 'Marketing Material' },
+  { to: '/announcements', label: 'Announcements' },
 ]
 </script>
 
