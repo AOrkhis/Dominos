@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { RouterLink } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import { apiGet, apiPatch } from '@/lib/api'
@@ -25,6 +26,7 @@ const roleLabels: Record<Profile['role'], string> = {
 }
 
 const { updateProfile } = useAuth()
+const route = useRoute()
 const profile = ref<Profile | null>(null)
 const initials = computed(() =>
   (profile.value?.name ?? '')
@@ -43,7 +45,11 @@ const success = ref('')
 const profileForm = reactive({ name: '', email: '' })
 const passwordForm = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
 
-onMounted(loadProfile)
+onMounted(async () => {
+  await loadProfile()
+  if (route.query.marketingAccess === 'unavailable')
+    error.value = 'We could not verify access to Marketing Visit. Please try again shortly.'
+})
 
 async function loadProfile() {
   error.value = ''

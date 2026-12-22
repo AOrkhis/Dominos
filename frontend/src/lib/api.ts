@@ -16,7 +16,13 @@ const RENEW_BEFORE_MS = 60 * 1000
 export interface StoredAuth {
   accessToken: string
   refreshToken: string
-  user: { id: string; name: string; email: string; role: 'super_admin' | 'admin' | 'supervisor' | 'user' }
+  user: {
+    id: string
+    name: string
+    email: string
+    role: 'super_admin' | 'admin' | 'supervisor' | 'user'
+    position?: string | null
+  }
   /** Epoch ms of the sign-in: the session ends maxSeconds later, whatever happens. */
   loginAt: number
   /** Epoch ms of the last token rotation: the session ends idleSeconds later. */

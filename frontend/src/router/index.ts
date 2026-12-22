@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import { useAuth } from '@/lib/auth'
-import { AUTH_EXPIRED_EVENT, endSession } from '@/lib/api'
+import { AUTH_EXPIRED_EVENT, apiGet, endSession } from '@/lib/api'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -53,6 +53,12 @@ const router = createRouter({
       meta: { roles: ['admin', 'super_admin', 'supervisor', 'user'] },
     },
     {
+      path: '/marketing-visit',
+      name: 'marketing-visit',
+      component: () => import('@/views/MarketingVisitView.vue'),
+      meta: { roles: ['admin', 'super_admin', 'supervisor', 'user'], marketingVisit: true },
+    },
+    {
       path: '/contest',
       name: 'contest',
       component: () => import('@/views/ContestView.vue'),
@@ -72,7 +78,7 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const roles = to.meta.roles as string[] | undefined
   if (!roles) return true
   const { user, sessionLive, consumeExpired } = useAuth()
@@ -82,7 +88,17 @@ router.beforeEach((to) => {
       path: '/login',
       query: { redirect: to.fullPath, ...(consumeExpired() && { expired: '1' }) },
     }
-  return roles.includes(user.value.role) || { path: '/' }
+  if (!roles.includes(user.value.role)) return { path: '/' }
+  if (!to.meta.marketingVisit) return true
+  if (['admin', 'super_admin'].includes(user.value.role)) return true
+
+  try {
+    const profile = await apiGet<{ position: string | null }>('/users/me')
+    useAuth().updateProfile({ position: profile.position })
+    return profile.position === 'Marketing' || { path: '/' }
+  } catch {
+    return { name: 'profile', query: { marketingAccess: 'unavailable' } }
+  }
 })
 
 // A session that ends on its own takes the user off pages that need it.

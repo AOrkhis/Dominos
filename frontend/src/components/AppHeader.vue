@@ -3,15 +3,17 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DominoLogo from './DominoLogo.vue'
 import { useAuth } from '@/lib/auth'
+import { apiGet } from '@/lib/api'
 
 const open = ref(false)
 const requestMenuOpen = ref(false)
 const accountMenuOpen = ref(false)
 const requestMenu = ref<HTMLElement>()
 const accountMenu = ref<HTMLElement>()
+const accountProfileError = ref('')
 const router = useRouter()
 const route = useRoute()
-const { user, isLoggedIn, logout } = useAuth()
+const { user, isLoggedIn, logout, updateProfile } = useAuth()
 
 const roleLabels: Record<string, string> = {
   super_admin: 'Super Admin',
@@ -23,6 +25,11 @@ const roleLabels: Record<string, string> = {
 // Every signed-in role gets a dashboard — scoped by role inside the view.
 const hasDashboard = computed(() => isLoggedIn.value)
 const dashboardLabel = computed(() => (user.value?.role === 'user' ? 'My Store' : 'Admin'))
+const canAccessMarketingVisit = computed(
+  () =>
+    ['admin', 'super_admin'].includes(user.value?.role ?? '') ||
+    user.value?.position === 'Marketing',
+)
 const initials = computed(() =>
   (user.value?.name ?? '')
     .trim()
@@ -51,6 +58,14 @@ function onEscape(e: KeyboardEvent) {
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
   document.addEventListener('keydown', onEscape)
+  if (isLoggedIn.value) {
+    apiGet<{ position: string | null }>('/users/me')
+      .then((profile) => updateProfile({ position: profile.position }))
+      .catch((error: unknown) => {
+        accountProfileError.value =
+          error instanceof Error ? error.message : 'Unable to load account permissions.'
+      })
+  }
 })
 onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
@@ -226,6 +241,13 @@ const links = [
                   </div>
                 </div>
                 <div class="p-2">
+                  <p
+                    v-if="accountProfileError"
+                    role="alert"
+                    class="m-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                  >
+                    {{ accountProfileError }}
+                  </p>
                   <RouterLink
                     to="/profile"
                     role="menuitem"
@@ -235,6 +257,18 @@ const links = [
                       <circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" />
                     </svg>
                     My Profile
+                  </RouterLink>
+                  <RouterLink
+                    v-if="canAccessMarketingVisit"
+                    to="/marketing-visit"
+                    role="menuitem"
+                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+                      <path d="m9 10 2 2 4-4" />
+                    </svg>
+                    Marketing Visit
                   </RouterLink>
                   <RouterLink
                     v-if="hasDashboard"
@@ -287,6 +321,13 @@ const links = [
 
       <!-- Mobile menu -->
       <nav v-if="open" class="border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
+        <p
+          v-if="accountProfileError"
+          role="alert"
+          class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+        >
+          {{ accountProfileError }}
+        </p>
         <div v-if="isLoggedIn && user" class="mb-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
           <span class="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold text-white">
             {{ initials }}
@@ -361,6 +402,14 @@ const links = [
             active-class="!border-brand-600 !bg-brand-600 !text-white"
           >
             My Profile
+          </RouterLink>
+          <RouterLink
+            v-if="canAccessMarketingVisit"
+            to="/marketing-visit"
+            class="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2.5 text-center text-sm font-bold text-brand-700 hover:bg-brand-100"
+            active-class="!border-brand-600 !bg-brand-600 !text-white"
+          >
+            Marketing Visit
           </RouterLink>
           <RouterLink
             v-if="hasDashboard"

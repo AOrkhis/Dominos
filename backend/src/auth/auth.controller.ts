@@ -39,6 +39,7 @@ export class AuthController {
         name: user.name,
         email: user.email,
         role: user.role,
+        position: user.position,
       },
     };
   }
@@ -65,6 +66,7 @@ export class AuthController {
       name: user.name,
       email: user.email,
       role: user.role,
+      position: user.position,
     };
   }
 

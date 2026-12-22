@@ -71,7 +71,7 @@ export function useAuth() {
   const isLoggedIn = computed(() => state.auth !== null)
 
   /** Updates the signed-in user's name/email, keeping the current (possibly just rotated) tokens. */
-  function updateProfile(profile: Pick<AuthUser, 'name' | 'email'>) {
+  function updateProfile(profile: Partial<Pick<AuthUser, 'name' | 'email' | 'position'>>) {
     const s = readAuth()
     if (!s) return
     writeAuth({ ...s, user: { ...s.user, ...profile } })
