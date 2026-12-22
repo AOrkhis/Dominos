@@ -1,20 +1,23 @@
 import { computed, reactive } from 'vue'
 import {
   apiPost,
+  AUTH_CHANGED_EVENT,
   AUTH_EXPIRED_EVENT,
   AUTH_STORAGE_KEY,
   endSession,
   isSessionLive,
   keepAlive,
   readAuth,
+  revokeOnServer,
+  withTokens,
+  writeAuth,
+  type IssuedTokens,
   type StoredAuth,
 } from './api'
 
 export type AuthUser = StoredAuth['user']
 
-interface LoginResponse {
-  accessToken: string
-  refreshToken: string
+interface LoginResponse extends IssuedTokens {
   user: AuthUser
   session?: { idleSeconds: number; maxSeconds: number }
 }
@@ -31,11 +34,19 @@ window.addEventListener(AUTH_EXPIRED_EVENT, () => {
   state.justExpired = true
 })
 if (initial && !isSessionLive(initial)) endSession('expired')
+
+// Storage is the source of truth: follow every write, in this tab and in others.
+function syncFromStorage() {
+  const next = readAuth()
+  state.auth = isSessionLive(next) ? next : null
+}
+window.addEventListener(AUTH_CHANGED_EVENT, syncFromStorage)
 window.addEventListener('storage', (e) => {
   if (e.key !== AUTH_STORAGE_KEY) return
-  const next = readAuth()
-  if (!next && state.auth) window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail: { reason: 'revoked' } }))
-  state.auth = isSessionLive(next) ? next : null
+  // Another tab ended the session: end it here the same way.
+  if (!readAuth() && state.auth)
+    window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail: { reason: 'revoked' } }))
+  syncFromStorage()
 })
 
 // Ends the session on time even when the tab sits idle and makes no requests.
@@ -59,34 +70,34 @@ export function useAuth() {
   const user = computed(() => state.auth?.user ?? null)
   const isLoggedIn = computed(() => state.auth !== null)
 
+  /** Updates the signed-in user's name/email, keeping the current (possibly just rotated) tokens. */
   function updateProfile(profile: Pick<AuthUser, 'name' | 'email'>) {
-    if (!state.auth) return
-    state.auth.user = { ...state.auth.user, ...profile }
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state.auth))
+    const s = readAuth()
+    if (!s) return
+    writeAuth({ ...s, user: { ...s.user, ...profile } })
   }
 
   async function login(email: string, password: string) {
     const res = await apiPost<LoginResponse>('/auth/login', { email, password })
-    const now = Date.now()
     state.justExpired = false
-    state.auth = {
-      accessToken: res.accessToken,
-      refreshToken: res.refreshToken,
-      user: res.user,
-      loginAt: now,
-      refreshedAt: now,
-      idleSeconds: res.session?.idleSeconds ?? 0,
-      maxSeconds: res.session?.maxSeconds ?? 0,
-    }
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state.auth))
+    writeAuth(
+      withTokens(
+        {
+          user: res.user,
+          loginAt: Date.now(),
+          refreshedAt: Date.now(),
+          idleSeconds: res.session?.idleSeconds ?? 0,
+          maxSeconds: res.session?.maxSeconds ?? 0,
+        },
+        res,
+      ),
+    )
   }
 
   function logout() {
-    const refreshToken = state.auth?.refreshToken
-    if (refreshToken)
-      apiPost('/auth/logout', { refreshToken }).catch(() => undefined)
-    state.auth = null
-    localStorage.removeItem(AUTH_STORAGE_KEY)
+    const s = readAuth()
+    writeAuth(null)
+    revokeOnServer(s?.refreshToken)
   }
 
   /** True while the stored session is within its idle and absolute limits. */

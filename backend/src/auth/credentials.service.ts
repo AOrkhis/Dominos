@@ -31,4 +31,9 @@ export class CredentialsService {
     delete (found as Partial<User>).passwordHash;
     return found;
   }
+
+  /** Whether the account still exists and may sign in. */
+  isActive(userId: string): Promise<boolean> {
+    return this.users.exists({ where: { id: userId, isActive: true } });
+  }
 }
