@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DominoLogo from './DominoLogo.vue'
 import { useAuth } from '@/lib/auth'
 
 const open = ref(false)
 const requestMenuOpen = ref(false)
+const accountMenuOpen = ref(false)
+const requestMenu = ref<HTMLElement>()
+const accountMenu = ref<HTMLElement>()
 const router = useRouter()
 const route = useRoute()
 const { user, isLoggedIn, logout } = useAuth()
@@ -20,9 +23,43 @@ const roleLabels: Record<string, string> = {
 // Every signed-in role gets a dashboard — scoped by role inside the view.
 const hasDashboard = computed(() => isLoggedIn.value)
 const dashboardLabel = computed(() => (user.value?.role === 'user' ? 'My Store' : 'Admin'))
+const initials = computed(() =>
+  (user.value?.name ?? '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join(''),
+)
+
+// Menus close on navigation, on a click elsewhere, and on Escape.
+watch(() => route.fullPath, () => {
+  open.value = false
+  requestMenuOpen.value = false
+  accountMenuOpen.value = false
+})
+function onDocumentClick(e: MouseEvent) {
+  const target = e.target as Node
+  if (requestMenu.value && !requestMenu.value.contains(target)) requestMenuOpen.value = false
+  if (accountMenu.value && !accountMenu.value.contains(target)) accountMenuOpen.value = false
+}
+function onEscape(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return
+  requestMenuOpen.value = false
+  accountMenuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onEscape)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onEscape)
+})
 const isRequestActive = computed(() => ['/request', '/hr-request'].includes(route.path))
 
 const onLogout = () => {
+  accountMenuOpen.value = false
   logout()
   router.push('/')
 }
@@ -81,7 +118,7 @@ const links = [
           >
             {{ link.label }}
           </RouterLink>
-          <div class="relative">
+          <div ref="requestMenu" class="relative">
             <button
               type="button"
               :aria-expanded="requestMenuOpen"
@@ -129,34 +166,102 @@ const links = [
           >
             Upsell Contest
           </RouterLink>
-          <RouterLink
-            v-if="hasDashboard"
-            to="/admin"
-            class="rounded-full bg-brand-900 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-brand-800"
-            active-class="!bg-accent-500"
-          >
-            {{ dashboardLabel }}
-          </RouterLink>
         </nav>
 
         <div class="flex items-center gap-3">
-          <div v-if="isLoggedIn && user" class="hidden items-center gap-3 sm:flex">
+          <div v-if="isLoggedIn && user" class="hidden items-center gap-2.5 sm:flex">
             <RouterLink
-              to="/profile"
-              class="text-right leading-tight transition hover:text-brand-700"
-              active-class="text-brand-700"
+              v-if="hasDashboard"
+              to="/admin"
+              class="inline-flex items-center gap-2 rounded-full bg-brand-900 px-4 py-2 text-sm font-bold text-white hover:bg-brand-800"
+              active-class="!bg-accent-500"
             >
-              <p class="text-sm font-bold text-slate-800">{{ user.name }}</p>
-              <p class="text-[11px] font-semibold tracking-wide text-brand-600 uppercase">
-                {{ roleLabels[user.role] ?? user.role }}
-              </p>
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <template v-if="user.role === 'user'">
+                  <path d="M3 10h18l-1.5-6h-15z" /><path d="M5 10v10h14V10M9 20v-6h6v6" />
+                </template>
+                <template v-else>
+                  <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
+                </template>
+              </svg>
+              {{ dashboardLabel }}
             </RouterLink>
-            <button
-              class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-accent-500 hover:text-accent-600"
-              @click="onLogout"
-            >
-              Log Out
-            </button>
+
+            <!-- Avatar: opens the account menu -->
+            <div ref="accountMenu" class="relative">
+              <button
+                type="button"
+                :aria-expanded="accountMenuOpen"
+                aria-haspopup="menu"
+                :aria-label="`Account menu for ${user.name}`"
+                :class="[
+                  'flex items-center gap-1.5 rounded-full p-0.5 pr-2 ring-1 hover:ring-brand-300',
+                  accountMenuOpen || route.path === '/profile' ? 'ring-brand-500' : 'ring-slate-200',
+                ]"
+                @click="accountMenuOpen = !accountMenuOpen"
+              >
+                <span class="font-display flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold text-white">
+                  {{ initials }}
+                </span>
+                <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+
+              <div
+                v-if="accountMenuOpen"
+                role="menu"
+                class="absolute top-full right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+              >
+                <div class="flex items-center gap-3 bg-gradient-to-br from-brand-950 to-brand-800 p-4 text-white">
+                  <span class="font-display flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-base font-extrabold">
+                    {{ initials }}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-bold">{{ user.name }}</p>
+                    <p class="truncate text-xs text-brand-100">{{ user.email }}</p>
+                    <span class="mt-1.5 inline-block rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                      {{ roleLabels[user.role] ?? user.role }}
+                    </span>
+                  </div>
+                </div>
+                <div class="p-2">
+                  <RouterLink
+                    to="/profile"
+                    role="menuitem"
+                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                      <circle cx="12" cy="8" r="4" /><path d="M5 21a7 7 0 0 1 14 0" />
+                    </svg>
+                    My Profile
+                  </RouterLink>
+                  <RouterLink
+                    v-if="hasDashboard"
+                    to="/admin"
+                    role="menuitem"
+                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                      <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
+                    </svg>
+                    {{ user.role === 'user' ? 'My Store dashboard' : 'Admin dashboard' }}
+                  </RouterLink>
+                  <div class="my-1.5 h-px bg-slate-100" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-accent-600 hover:bg-accent-50"
+                    @click="onLogout"
+                  >
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+                    </svg>
+                    Log Out
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
           <RouterLink
             v-else
@@ -182,6 +287,18 @@ const links = [
 
       <!-- Mobile menu -->
       <nav v-if="open" class="border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
+        <div v-if="isLoggedIn && user" class="mb-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+          <span class="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-extrabold text-white">
+            {{ initials }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-bold text-slate-900">{{ user.name }}</p>
+            <p class="truncate text-xs text-slate-500">{{ user.email }}</p>
+          </div>
+          <span class="rounded-full bg-brand-100 px-2.5 py-1 text-[11px] font-bold text-brand-800">
+            {{ roleLabels[user.role] ?? user.role }}
+          </span>
+        </div>
         <RouterLink
           v-for="link in links"
           :key="link.to"
@@ -237,23 +354,23 @@ const links = [
         >
           Upsell Contest
         </RouterLink>
-        <RouterLink
-          v-if="hasDashboard"
-          to="/admin"
-          class="mt-2 block rounded-lg bg-brand-900 px-3 py-2.5 text-center text-sm font-bold text-white"
-          @click="open = false"
-        >
-          {{ dashboardLabel }} Dashboard
-        </RouterLink>
-        <RouterLink
-          v-if="isLoggedIn"
-          to="/profile"
-          class="mt-2 block rounded-lg px-3 py-2.5 text-center text-sm font-bold text-brand-700 transition hover:bg-brand-50"
-          active-class="!bg-brand-600 !text-white"
-          @click="open = false"
-        >
-          My Profile
-        </RouterLink>
+        <div v-if="isLoggedIn" class="mt-3 grid grid-cols-2 gap-2">
+          <RouterLink
+            to="/profile"
+            class="rounded-lg border border-slate-300 px-3 py-2.5 text-center text-sm font-bold text-slate-700 hover:bg-slate-50"
+            active-class="!border-brand-600 !bg-brand-600 !text-white"
+          >
+            My Profile
+          </RouterLink>
+          <RouterLink
+            v-if="hasDashboard"
+            to="/admin"
+            class="rounded-lg bg-brand-900 px-3 py-2.5 text-center text-sm font-bold text-white hover:bg-brand-800"
+            active-class="!bg-accent-500"
+          >
+            {{ dashboardLabel }}
+          </RouterLink>
+        </div>
         <RouterLink
           v-if="!isLoggedIn"
           to="/login"
@@ -267,7 +384,7 @@ const links = [
           class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-center text-sm font-bold text-slate-600"
           @click="onLogout(); open = false"
         >
-          Log Out ({{ user?.name }})
+          Log Out
         </button>
       </nav>
     </div>

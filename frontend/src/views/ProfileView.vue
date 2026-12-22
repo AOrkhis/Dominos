@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import { apiGet, apiPatch } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -184,6 +185,15 @@ function formatDate(value: string) {
                 </svg>
                 {{ editing ? 'Close editor' : 'Edit profile' }}
               </button>
+              <RouterLink
+                to="/admin"
+                class="inline-flex items-center gap-2 rounded-full bg-accent-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-accent-600"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+                {{ profile.role === 'user' ? 'Go to My Store' : 'Go to Admin' }}
+              </RouterLink>
             </div>
           </div>
         </div>
