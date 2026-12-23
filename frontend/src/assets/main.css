@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+/*
+ * Short windows: laptops and screens at 125% / 150% Windows display scaling
+ * leave ~600-700 px of height. `short:` tightens big banners for them.
+ */
+@custom-variant short (@media (min-width: 1024px) and (max-height: 820px));
+
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Archivo', 'Inter', ui-sans-serif, system-ui, sans-serif;

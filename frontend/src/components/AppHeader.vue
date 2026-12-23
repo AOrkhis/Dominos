@@ -79,12 +79,13 @@ const onLogout = () => {
   router.push('/')
 }
 
+// `short` is shown on mid-size screens (e.g. a laptop at 125% display scaling).
 const links = [
-  { to: '/', label: 'Home' },
-  { to: '/calendar', label: 'Marketing Calendar' },
-  { to: '/stores', label: 'Store Report' },
-  { to: '/materials', label: 'Marketing Material' },
-  { to: '/announcements', label: 'Announcements' },
+  { to: '/', label: 'Home', short: 'Home' },
+  { to: '/calendar', label: 'Marketing Calendar', short: 'Calendar' },
+  { to: '/stores', label: 'Store Report', short: 'Stores' },
+  { to: '/materials', label: 'Marketing Material', short: 'Materials' },
+  { to: '/announcements', label: 'Announcements', short: 'News' },
 ]
 </script>
 
@@ -112,7 +113,7 @@ const links = [
     <!-- Main nav -->
     <div class="border-b border-slate-200 bg-white/90 backdrop-blur-lg">
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <RouterLink to="/" class="flex items-center gap-3">
+        <RouterLink to="/" class="flex shrink-0 items-center gap-3">
           <DominoLogo class="h-9 w-9" />
           <div class="leading-none">
             <span class="font-display text-lg font-extrabold tracking-tight text-brand-900">
@@ -124,15 +125,17 @@ const links = [
           </div>
         </RouterLink>
 
-        <nav class="hidden items-center gap-1 lg:flex">
+        <nav class="hidden min-w-0 items-center gap-0.5 xl:flex 2xl:gap-1">
           <RouterLink
             v-for="link in links"
             :key="link.to"
             :to="link.to"
-            class="rounded-full px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+            class="rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 2xl:px-3.5"
             active-class="!bg-brand-600 !text-white"
+            :title="link.label"
           >
-            {{ link.label }}
+            <span class="2xl:hidden">{{ link.short }}</span>
+            <span class="hidden 2xl:inline">{{ link.label }}</span>
           </RouterLink>
           <div ref="requestMenu" class="relative">
             <button
@@ -140,7 +143,7 @@ const links = [
               :aria-expanded="requestMenuOpen"
               aria-haspopup="true"
               :class="[
-                'flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium transition',
+                'flex items-center gap-1 rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap transition 2xl:px-3.5',
                 isRequestActive || requestMenuOpen
                   ? 'bg-brand-600 text-white'
                   : 'text-slate-600 hover:bg-brand-50 hover:text-brand-700',
@@ -177,19 +180,21 @@ const links = [
           </div>
           <RouterLink
             to="/contest"
-            class="rounded-full px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+            class="rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-600 transition hover:bg-brand-50 hover:text-brand-700 2xl:px-3.5"
             active-class="!bg-brand-600 !text-white"
+            title="Upsell Contest"
           >
-            Upsell Contest
+            <span class="2xl:hidden">Contest</span>
+            <span class="hidden 2xl:inline">Upsell Contest</span>
           </RouterLink>
         </nav>
 
-        <div class="flex items-center gap-3">
+        <div class="flex shrink-0 items-center gap-3">
           <div v-if="isLoggedIn && user" class="hidden items-center gap-2.5 sm:flex">
             <RouterLink
               v-if="hasDashboard"
               to="/admin"
-              class="inline-flex items-center gap-2 rounded-full bg-brand-900 px-4 py-2 text-sm font-bold text-white hover:bg-brand-800"
+              class="inline-flex items-center gap-2 rounded-full bg-brand-900 px-4 py-2 text-sm font-bold whitespace-nowrap text-white hover:bg-brand-800"
               active-class="!bg-accent-500"
             >
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -306,7 +311,7 @@ const links = [
             Log In
           </RouterLink>
           <button
-            class="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 lg:hidden"
+            class="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 xl:hidden"
             aria-label="Toggle menu"
             @click="open = !open"
           >
@@ -321,7 +326,7 @@ const links = [
       </div>
 
       <!-- Mobile menu -->
-      <nav v-if="open" class="border-t border-slate-100 bg-white px-4 py-3 lg:hidden">
+      <nav v-if="open" class="border-t border-slate-100 bg-white px-4 py-3 xl:hidden">
         <p
           v-if="accountProfileError"
           role="alert"

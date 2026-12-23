@@ -267,13 +267,13 @@ const steps = [
     <div class="absolute top-0 right-0 h-96 w-96 rounded-full bg-accent-500/20 blur-3xl" />
     <div class="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
 
-    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-28">
+    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-28 short:py-12">
       <div>
         <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-200">
           <span class="h-2 w-2 rounded-full bg-accent-500" />
           DOMINO'S FRANCHISE MARKETING — QUÉBEC
         </div>
-        <h1 class="font-display mt-6 text-5xl leading-[1.05] font-extrabold tracking-tight text-white sm:text-6xl">
+        <h1 class="font-display mt-6 text-5xl leading-[1.05] font-extrabold tracking-tight text-white sm:text-6xl short:mt-5 short:text-5xl">
           Everything your store needs to
           <span class="text-gold-400">sell more pizza.</span>
         </h1>
@@ -295,7 +295,7 @@ const steps = [
             Marketing Calendar
           </RouterLink>
         </div>
-        <dl class="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-8">
+        <dl class="mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-8 short:mt-8 short:pt-6">
           <div v-for="s in stats.slice(0, 3)" :key="s.label">
             <dt class="text-xs font-medium tracking-wide text-brand-300 uppercase">{{ s.label }}</dt>
             <dd class="font-display mt-1 text-3xl font-extrabold text-white">{{ s.value }}</dd>
@@ -305,7 +305,7 @@ const steps = [
 
       <!-- Hero visual: the domino tile with live-data cards around it -->
       <div class="relative hidden lg:block">
-        <div class="relative mx-auto aspect-square max-w-md">
+        <div class="relative mx-auto aspect-square max-w-md short:max-w-sm">
           <DominoLogo class="absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 drop-shadow-2xl" />
 
           <!-- Live contest progress -->
