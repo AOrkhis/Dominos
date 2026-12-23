@@ -347,7 +347,7 @@ onMounted(loadAnnouncements)
     <aside class="space-y-5">
       <section
         v-if="canPublish"
-        class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:sticky lg:top-24"
+        class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
         aria-labelledby="publish-heading"
       >
         <div class="bg-gradient-to-br from-brand-950 via-brand-900 to-brand-800 px-5 py-5 text-white">
