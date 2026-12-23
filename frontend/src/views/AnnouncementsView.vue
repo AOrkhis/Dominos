@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { apiGet, apiPost } from '@/lib/api'
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 
 interface Announcement {
@@ -21,6 +21,12 @@ const submitError = ref('')
 const submitting = ref(false)
 const title = ref('')
 const body = ref('')
+const editingId = ref<string | null>(null)
+const editTitle = ref('')
+const editBody = ref('')
+const savingEdit = ref(false)
+const deletingId = ref<string | null>(null)
+const postActionError = ref('')
 
 async function loadAnnouncements() {
   loadError.value = ''
@@ -50,6 +56,56 @@ async function publishAnnouncement() {
       error instanceof Error ? error.message : 'Unable to publish the announcement.'
   } finally {
     submitting.value = false
+  }
+}
+
+function startEditing(announcement: Announcement) {
+  postActionError.value = ''
+  editingId.value = announcement.id
+  editTitle.value = announcement.title
+  editBody.value = announcement.body
+}
+
+function cancelEditing() {
+  editingId.value = null
+  editTitle.value = ''
+  editBody.value = ''
+  postActionError.value = ''
+}
+
+async function saveEdit(announcement: Announcement) {
+  postActionError.value = ''
+  savingEdit.value = true
+  try {
+    const updated = await apiPatch<Announcement>(`/announcements/${announcement.id}`, {
+      title: editTitle.value,
+      body: editBody.value,
+    })
+    const index = announcements.value.findIndex((item) => item.id === updated.id)
+    if (index >= 0) announcements.value[index] = updated
+    cancelEditing()
+  } catch (error) {
+    postActionError.value =
+      error instanceof Error ? error.message : 'Unable to update the announcement.'
+  } finally {
+    savingEdit.value = false
+  }
+}
+
+async function deleteAnnouncement(announcement: Announcement) {
+  if (!window.confirm(`Delete "${announcement.title}"? This cannot be undone.`)) return
+
+  postActionError.value = ''
+  deletingId.value = announcement.id
+  try {
+    await apiDelete(`/announcements/${announcement.id}`)
+    announcements.value = announcements.value.filter((item) => item.id !== announcement.id)
+    if (editingId.value === announcement.id) cancelEditing()
+  } catch (error) {
+    postActionError.value =
+      error instanceof Error ? error.message : 'Unable to delete the announcement.'
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -200,9 +256,82 @@ onMounted(loadAnnouncements)
               >
                 ANNOUNCEMENT
               </span>
+              <div v-if="canPublish && editingId !== announcement.id" class="flex w-full gap-2 sm:w-auto">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700"
+                  @click="startEditing(announcement)"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m16 4 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z" />
+                  </svg>
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  :disabled="deletingId === announcement.id"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-red-100 px-3 py-2 text-xs font-bold text-red-700 transition hover:border-red-200 hover:bg-red-50 disabled:cursor-wait disabled:opacity-60"
+                  @click="deleteAnnouncement(announcement)"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+                  </svg>
+                  {{ deletingId === announcement.id ? 'Deleting…' : 'Delete' }}
+                </button>
+              </div>
             </div>
 
-            <div class="mt-6">
+            <div
+              v-if="postActionError"
+              role="alert"
+              class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
+            >
+              {{ postActionError }}
+            </div>
+
+            <form
+              v-if="editingId === announcement.id"
+              class="mt-5 space-y-3 rounded-2xl border border-brand-100 bg-brand-50/40 p-4"
+              @submit.prevent="saveEdit(announcement)"
+            >
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-bold text-slate-700">Headline</span>
+                <input
+                  v-model="editTitle"
+                  required
+                  maxlength="160"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-50"
+                />
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-bold text-slate-700">Message</span>
+                <textarea
+                  v-model="editBody"
+                  required
+                  maxlength="10000"
+                  rows="5"
+                  class="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-6 text-slate-900 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-50"
+                />
+              </label>
+              <div class="flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  class="rounded-lg px-4 py-2 text-sm font-bold text-slate-600 transition hover:bg-white"
+                  @click="cancelEditing"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  :disabled="savingEdit || !editTitle.trim() || !editBody.trim()"
+                  class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                >
+                  {{ savingEdit ? 'Saving…' : 'Save changes' }}
+                </button>
+              </div>
+            </form>
+
+            <div v-else class="mt-6">
               <h3 class="font-display text-xl leading-snug font-extrabold text-slate-900 sm:text-2xl">
                 {{ announcement.title }}
               </h3>

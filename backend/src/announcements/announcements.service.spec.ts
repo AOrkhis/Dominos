@@ -7,7 +7,9 @@ import { AnnouncementsService } from './announcements.service.js';
 describe('AnnouncementsService', () => {
   const announcementsRepo = {
     create: vi.fn((announcement: Partial<Announcement>) => announcement),
+    delete: vi.fn(),
     find: vi.fn(),
+    findOne: vi.fn(),
     save: vi.fn(async (announcement: Partial<Announcement>) => announcement),
   };
   let service: AnnouncementsService;
@@ -53,6 +55,51 @@ describe('AnnouncementsService', () => {
   ])('rejects invalid announcement content', async (input, message) => {
     await expect(service.create(input, {} as User)).rejects.toThrow(
       new BadRequestException(message),
+    );
+  });
+
+  it('updates announcement content without changing its author', async () => {
+    const announcement = {
+      id: 'notice-1',
+      title: 'Old title',
+      body: 'Old body',
+      authorName: 'Original author',
+    } as Announcement;
+    announcementsRepo.findOne.mockResolvedValue(announcement);
+
+    await service.update('notice-1', { title: '  New title ', body: ' New body  ' });
+
+    expect(announcementsRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+      id: 'notice-1',
+      authorName: 'Original author',
+      title: 'New title',
+      body: 'New body',
+      }),
+    );
+  });
+
+  it('rejects updates for a missing announcement', async () => {
+    announcementsRepo.findOne.mockResolvedValue(null);
+
+    await expect(service.update('missing', { title: 'Updated' })).rejects.toThrow(
+      'Announcement missing not found',
+    );
+    expect(announcementsRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('deletes an existing announcement', async () => {
+    announcementsRepo.delete.mockResolvedValue({ affected: 1 });
+
+    await expect(service.remove('notice-1')).resolves.toBeUndefined();
+    expect(announcementsRepo.delete).toHaveBeenCalledWith({ id: 'notice-1' });
+  });
+
+  it('rejects deleting a missing announcement', async () => {
+    announcementsRepo.delete.mockResolvedValue({ affected: 0 });
+
+    await expect(service.remove('missing')).rejects.toThrow(
+      'Announcement missing not found',
     );
   });
 });
