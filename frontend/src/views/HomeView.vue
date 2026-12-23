@@ -305,7 +305,7 @@ const steps = [
 
       <!-- Hero visual: the domino tile with live-data cards around it -->
       <div class="relative hidden lg:block">
-        <div class="relative mx-auto aspect-square max-w-md short:max-w-sm">
+        <div class="relative mx-auto aspect-square max-w-md">
           <DominoLogo class="absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 drop-shadow-2xl" />
 
           <!-- Live contest progress -->
