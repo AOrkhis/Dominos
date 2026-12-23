@@ -32,6 +32,25 @@ interface ChartPoint {
   visit: MarketingVisit
 }
 
+interface VisitDayGroup {
+  day: number
+  label: string
+  visits: MarketingVisit[]
+}
+
+interface VisitMonthGroup {
+  month: number
+  label: string
+  visitCount: number
+  days: VisitDayGroup[]
+}
+
+interface VisitYearGroup {
+  year: number
+  visitCount: number
+  months: VisitMonthGroup[]
+}
+
 const route = useRoute()
 const storeId = computed(() => Number(route.params.id))
 const store = ref<StoreInfo | null>(null)
@@ -84,6 +103,66 @@ const chartVisits = computed(() =>
     })
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
 )
+
+const visitGroups = computed<VisitYearGroup[]>(() => {
+  const grouped = new Map<number, Map<number, Map<number, MarketingVisit[]>>>()
+  const sortedVisits = [...visits.value].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  )
+
+  for (const visit of sortedVisits) {
+    const date = new Date(visit.createdAt)
+    const year = date.getFullYear()
+    const month = date.getMonth()
+    const day = date.getDate()
+    let months = grouped.get(year)
+    if (!months) {
+      months = new Map()
+      grouped.set(year, months)
+    }
+    let days = months.get(month)
+    if (!days) {
+      days = new Map()
+      months.set(month, days)
+    }
+    const dayVisits = days.get(day) ?? []
+    dayVisits.push(visit)
+    days.set(day, dayVisits)
+  }
+
+  return [...grouped.entries()]
+    .sort(([yearA], [yearB]) => yearB - yearA)
+    .map(([year, months]) => {
+      const monthGroups = [...months.entries()]
+        .sort(([monthA], [monthB]) => monthB - monthA)
+        .map(([month, days]) => {
+          const dayGroups = [...days.entries()]
+            .sort(([dayA], [dayB]) => dayB - dayA)
+            .map(([day, dayVisits]) => ({
+              day,
+              label: new Date(year, month, day).toLocaleDateString('en-CA', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+              }),
+              visits: dayVisits,
+            }))
+          return {
+            month,
+            label: new Date(year, month, 1).toLocaleDateString('en-CA', {
+              month: 'long',
+            }),
+            visitCount: dayGroups.reduce((total, group) => total + group.visits.length, 0),
+            days: dayGroups,
+          }
+        })
+      return {
+        year,
+        visitCount: monthGroups.reduce((total, group) => total + group.visitCount, 0),
+        months: monthGroups,
+      }
+    })
+})
 
 const chartPoints = computed<ChartPoint[]>(() =>
   chartVisits.value.map((visit) => {
@@ -243,10 +322,10 @@ const scoreMeta = (score: number) =>
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p class="text-xs font-bold tracking-[0.16em] text-brand-600 uppercase">Visit log</p>
-            <h2 class="font-display mt-1 text-xl font-bold text-slate-900">History</h2>
+            <h2 class="font-display mt-1 text-xl font-bold text-slate-900">Visit history</h2>
           </div>
           <p class="text-sm text-slate-500">
-            {{ visits.length }} {{ visits.length === 1 ? 'visit submitted' : 'visits submitted' }}
+            Organized by year, month and date
           </p>
         </div>
 
@@ -255,39 +334,113 @@ const scoreMeta = (score: number) =>
           <p class="mt-2 text-sm text-slate-500">Submitted marketing visits will appear in this history.</p>
         </div>
 
-        <div v-else class="space-y-4">
-          <article
-            v-for="visit in visits"
-            :key="visit.id"
+        <div v-else class="space-y-5">
+          <section
+            v-for="(yearGroup, yearIndex) in visitGroups"
+            :key="yearGroup.year"
             class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
           >
-            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
-              <div>
-                <p class="font-display font-bold text-slate-900">{{ formatDateTime(visit.createdAt) }}</p>
-                <p class="mt-1 text-xs text-slate-500">Submitted by {{ visit.submittedByName }}</p>
-              </div>
-              <span :class="['rounded-full px-4 py-2 text-sm font-extrabold', scoreMeta(visit.score)]">
-                {{ visit.score }}%
+            <header class="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-6">
+              <h3 class="font-display text-lg font-extrabold text-slate-900">{{ yearGroup.year }}</h3>
+              <span class="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+                {{ yearGroup.visitCount }} {{ yearGroup.visitCount === 1 ? 'visit' : 'visits' }}
               </span>
-            </div>
-            <div class="grid gap-2 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
-              <div
-                v-for="answer in visit.answers"
-                :key="answer.criterionId"
-                class="rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+            </header>
+
+            <div class="divide-y divide-slate-100 px-4 sm:px-6">
+              <details
+                v-for="(monthGroup, monthIndex) in yearGroup.months"
+                :key="monthGroup.month"
+                :open="yearIndex === 0 && monthIndex === 0"
+                class="group/month py-1"
               >
-                <div class="flex items-start justify-between gap-2">
-                  <p class="text-sm font-semibold text-slate-800">{{ answer.label }}</p>
-                  <span :class="['shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold', resultMeta[answer.result].chip]">
-                    {{ resultMeta[answer.result].label }}
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-4 marker:hidden [&::-webkit-details-marker]:hidden">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition group-open/month:bg-brand-700 group-open/month:text-white">
+                      <svg class="h-4 w-4 transition-transform group-open/month:rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m9 18 6-6-6-6" />
+                      </svg>
+                    </span>
+                    <span class="font-display truncate font-bold text-slate-900">
+                      {{ monthGroup.label }}
+                    </span>
                   </span>
+                  <span class="shrink-0 text-xs font-medium text-slate-500">
+                    {{ monthGroup.visitCount }} {{ monthGroup.visitCount === 1 ? 'visit' : 'visits' }}
+                  </span>
+                </summary>
+
+                <div class="space-y-4 pb-5 pl-2 sm:pl-12">
+                  <section
+                    v-for="dayGroup in monthGroup.days"
+                    :key="dayGroup.day"
+                    class="rounded-xl border border-slate-100 bg-slate-50/60 p-3 sm:p-4"
+                  >
+                    <h4 class="mb-2 flex items-center gap-2 text-xs font-bold tracking-wide text-slate-600 uppercase">
+                      <svg class="h-4 w-4 text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="5" width="18" height="16" rx="2" />
+                        <path d="M16 3v4M8 3v4M3 11h18" />
+                      </svg>
+                      {{ dayGroup.label }}
+                    </h4>
+
+                    <div class="space-y-2">
+                      <details
+                        v-for="visit in dayGroup.visits"
+                        :key="visit.id"
+                        class="group/report overflow-hidden rounded-xl border border-slate-200 bg-white"
+                      >
+                        <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 marker:hidden transition hover:bg-brand-50/50 [&::-webkit-details-marker]:hidden">
+                          <span class="flex min-w-0 items-center gap-3">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-brand-700">
+                              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="M12 7v5l3 2" />
+                              </svg>
+                            </span>
+                            <span class="min-w-0">
+                              <span class="block font-semibold text-slate-800">
+                                {{ formatDateTime(visit.createdAt) }}
+                              </span>
+                              <span class="mt-0.5 block truncate text-xs text-slate-500">
+                                Submitted by {{ visit.submittedByName }}
+                              </span>
+                            </span>
+                          </span>
+                          <span class="flex shrink-0 items-center gap-2">
+                            <span :class="['rounded-full px-3 py-1 text-xs font-extrabold', scoreMeta(visit.score)]">
+                              {{ visit.score }}%
+                            </span>
+                            <svg class="h-4 w-4 text-slate-400 transition-transform group-open/report:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="m6 9 6 6 6-6" />
+                            </svg>
+                          </span>
+                        </summary>
+
+                        <div class="grid gap-2 border-t border-slate-100 bg-white p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
+                          <div
+                            v-for="answer in visit.answers"
+                            :key="answer.criterionId"
+                            class="rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+                          >
+                            <div class="flex items-start justify-between gap-2">
+                              <p class="text-sm font-semibold text-slate-800">{{ answer.label }}</p>
+                              <span :class="['shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold', resultMeta[answer.result].chip]">
+                                {{ resultMeta[answer.result].label }}
+                              </span>
+                            </div>
+                            <p v-if="answer.notes" class="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-600">
+                              {{ answer.notes }}
+                            </p>
+                          </div>
+                        </div>
+                      </details>
+                    </div>
+                  </section>
                 </div>
-                <p v-if="answer.notes" class="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-600">
-                  {{ answer.notes }}
-                </p>
-              </div>
+              </details>
             </div>
-          </article>
+          </section>
         </div>
       </section>
     </main>
