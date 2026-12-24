@@ -325,8 +325,11 @@ const links = [
         </div>
       </div>
 
-      <!-- Mobile menu -->
-      <nav v-if="open" class="border-t border-slate-100 bg-white px-4 py-3 xl:hidden">
+      <!-- Mobile menu: scrollable on its own so every item stays reachable on short screens -->
+      <nav
+        v-if="open"
+        class="mobile-menu-panel border-t border-slate-100 bg-white px-4 py-3 xl:hidden"
+      >
         <p
           v-if="accountProfileError"
           role="alert"
@@ -357,37 +360,21 @@ const links = [
           {{ link.label }}
         </RouterLink>
         <div class="rounded-lg">
-          <button
-            type="button"
-            class="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
-            :aria-expanded="requestMenuOpen"
-            @click="requestMenuOpen = !requestMenuOpen"
-          >
-            Requests
-            <svg
-              :class="['h-4 w-4 transition-transform', requestMenuOpen && 'rotate-180']"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <div v-if="requestMenuOpen" class="ml-3 border-l border-slate-200 pl-3">
+          <p class="px-3 pb-1 pt-2 text-xs font-bold tracking-wider text-slate-400 uppercase">Requests</p>
+          <div class="ml-3 border-l border-slate-200 pl-3">
             <RouterLink
               to="/request"
-              class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+              class="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
               active-class="!bg-brand-600 !text-white"
-              @click="open = false; requestMenuOpen = false"
+              @click="open = false"
             >
               Marketing Requests
             </RouterLink>
             <RouterLink
               to="/hr-request"
-              class="mt-1 block rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-brand-50 hover:text-brand-700"
+              class="mt-1 block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-brand-50 hover:text-brand-700"
               active-class="!bg-brand-600 !text-white"
-              @click="open = false; requestMenuOpen = false"
+              @click="open = false"
             >
               HR Requests
             </RouterLink>

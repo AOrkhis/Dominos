@@ -286,7 +286,7 @@ const input =
       </button>
 
       <!-- Expanded: the store's people + activity -->
-      <div v-if="openStore === s.id" class="grid gap-4 border-t border-slate-100 bg-slate-50/60 px-5 py-5 lg:grid-cols-3">
+      <div v-if="openStore === s.id" class="grid grid-cols-1 gap-4 border-t border-slate-100 bg-slate-50/60 px-5 py-5 lg:grid-cols-3">
         <div class="rounded-xl border border-slate-200 bg-white p-4">
           <p class="text-[10px] font-bold tracking-[0.2em] text-slate-400 uppercase">Supervisors</p>
           <div v-if="supByStore.get(s.id)?.length" class="mt-3 space-y-3">
@@ -404,7 +404,7 @@ const input =
   </div>
 
   <!-- ============ team board ============ -->
-  <div class="mt-10 grid gap-5 lg:grid-cols-2">
+  <div class="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div class="flex items-center justify-between">
         <h3 class="font-display text-lg font-bold text-slate-900">Supervisors</h3>

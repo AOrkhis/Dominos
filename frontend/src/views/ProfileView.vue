@@ -204,7 +204,7 @@ function formatDate(value: string) {
           </div>
         </div>
 
-        <div class="grid gap-8 p-6 sm:p-9 lg:grid-cols-[1.2fr_0.8fr]">
+        <div class="grid grid-cols-1 gap-8 p-6 sm:p-9 lg:grid-cols-[1.2fr_0.8fr]">
           <div class="space-y-7">
             <form
               v-if="editing"
@@ -215,7 +215,7 @@ function formatDate(value: string) {
                 <h3 class="font-display text-lg font-bold text-slate-900">Update your details</h3>
                 <p class="mt-1 text-sm text-slate-500">Keep your contact information current.</p>
               </div>
-              <div class="grid gap-4">
+              <div class="grid grid-cols-1 gap-4">
                 <div>
                   <label for="profile-name" class="text-sm font-bold text-slate-800">Full name</label>
                   <input
@@ -268,7 +268,7 @@ function formatDate(value: string) {
                   <p class="text-xs text-slate-500">Your access and team assignments</p>
                 </div>
               </div>
-              <dl class="grid gap-3 sm:grid-cols-2">
+              <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div class="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
                   <dt class="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">Access level</dt>
                   <dd class="mt-2 inline-flex rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-800">

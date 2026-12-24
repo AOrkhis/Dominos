@@ -202,7 +202,7 @@ const storeLabel = computed(() => {
       </div>
 
       <!-- Store + contact -->
-      <div class="grid gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2 sm:p-8">
+      <div class="grid grid-cols-1 gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2 sm:p-8">
         <div>
           <label for="store" class="text-sm font-bold text-slate-800">
             Store # <span class="text-accent-500">*</span>
@@ -269,7 +269,7 @@ const storeLabel = computed(() => {
         <legend class="sr-only">Urgency level</legend>
         <h2 class="font-display text-lg font-bold text-slate-900">Urgency level</h2>
         <p class="mt-1 text-sm text-slate-500">Choose how soon your request is needed.</p>
-        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <button
             v-for="option in urgencyOptions"
             :key="option.value"
@@ -288,7 +288,7 @@ const storeLabel = computed(() => {
       </fieldset>
 
       <!-- Details -->
-      <div class="grid gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2 sm:p-8">
+      <div class="grid grid-cols-1 gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2 sm:p-8">
         <div>
           <label for="neededBy" class="text-sm font-bold text-slate-800">Needed by</label>
           <input

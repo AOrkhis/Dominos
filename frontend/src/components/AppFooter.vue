@@ -13,7 +13,7 @@ const links = [
 
 <template>
   <footer class="mt-auto bg-brand-950 text-brand-200">
-    <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-3 sm:px-6">
+    <div class="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 py-14 sm:grid-cols-3 sm:px-6">
       <div>
         <div class="flex items-center gap-3">
           <DominoLogo class="h-10 w-10" />

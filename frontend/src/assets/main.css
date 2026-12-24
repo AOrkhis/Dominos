@@ -39,3 +39,12 @@ body {
 ::selection {
   @apply bg-brand-600 text-white;
 }
+
+/* Mobile nav panel: the header is sticky, so the menu must scroll on its own —
+   otherwise items below the fold can't be reached on short screens. */
+.mobile-menu-panel {
+  max-height: calc(100vh - 6.75rem);
+  max-height: calc(100dvh - 6.75rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

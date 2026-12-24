@@ -196,7 +196,7 @@ const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
     <h3 class="font-display mt-12 text-2xl font-bold text-slate-900">
       Campaigns in {{ monthName }}
     </h3>
-    <div class="mt-6 grid gap-4 md:grid-cols-2">
+    <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
       <article
         v-for="c in monthCampaigns"
         :key="c.title"

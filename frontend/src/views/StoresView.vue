@@ -123,7 +123,7 @@ const filtered = computed(() => {
       Store reports could not be loaded: {{ loadError }}
     </p>
     <p v-else-if="loading" class="mt-8 text-center text-slate-500">Loading assigned stores…</p>
-    <div v-else class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div v-else class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <RouterLink
         v-for="store in filtered"
         :key="store.id"

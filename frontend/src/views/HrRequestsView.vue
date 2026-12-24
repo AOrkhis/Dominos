@@ -172,7 +172,7 @@ onMounted(async () => {
         </p>
       </div>
 
-      <div class="grid gap-5 sm:grid-cols-2">
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
           <label for="store" class="text-sm font-bold text-slate-800">
             Store number <span class="text-red-500">*</span>
@@ -242,7 +242,7 @@ onMounted(async () => {
           <h2 class="font-display mt-1 text-xl font-bold text-slate-900">Team member details</h2>
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <label for="employee-first-name" class="text-sm font-bold text-slate-800">
               Team member first name

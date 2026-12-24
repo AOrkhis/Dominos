@@ -88,7 +88,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <article
             v-for="item in cat.items"
             :key="item.name"

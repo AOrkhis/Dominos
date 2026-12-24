@@ -101,7 +101,7 @@ const fmtDate = (iso: string) =>
 
   <!-- Prizes -->
   <section v-if="contest" class="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-    <div class="grid gap-5 md:grid-cols-2">
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
       <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-gold-400 to-amber-600 p-8 text-white shadow-lg">
         <svg class="absolute -top-4 -right-4 h-32 w-32 opacity-20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0V4zm10 1h3a2 2 0 0 1-2 4h-1M7 5H4a2 2 0 0 0 2 4h1" stroke="white" stroke-width="1.5" fill="none" stroke-linecap="round" />
@@ -177,7 +177,7 @@ const fmtDate = (iso: string) =>
     </div>
 
     <!-- Rules -->
-    <div class="mt-8 grid gap-5 sm:grid-cols-3">
+    <div class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
       <div class="rounded-2xl border border-slate-200 bg-white p-6">
         <p class="font-display font-bold text-slate-900">How it counts</p>
         <p class="mt-2 text-sm leading-relaxed text-slate-600">

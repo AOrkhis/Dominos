@@ -267,7 +267,7 @@ const steps = [
     <div class="absolute top-0 right-0 h-96 w-96 rounded-full bg-accent-500/20 blur-3xl" />
     <div class="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
 
-    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-28 short:py-12">
+    <div class="relative mx-auto grid grid-cols-1 max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-28 short:py-12">
       <div>
         <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-200">
           <span class="h-2 w-2 rounded-full bg-accent-500" />
@@ -397,7 +397,7 @@ const steps = [
 
   <!-- ==================== QUICK ACCESS ==================== -->
   <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-    <div class="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
       <div>
         <p class="text-xs font-bold tracking-[0.3em] text-accent-500 uppercase">Quick access</p>
         <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
@@ -410,7 +410,7 @@ const steps = [
       </p>
     </div>
 
-    <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
       <RouterLink
         v-for="s in sections"
         :key="s.title"
@@ -456,7 +456,7 @@ const steps = [
         </RouterLink>
       </div>
 
-      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <RouterLink
           v-for="cat in categories"
           :key="cat.slug"
@@ -497,7 +497,7 @@ const steps = [
       </p>
     </div>
 
-    <ol class="relative mt-14 grid gap-10 md:grid-cols-3 md:gap-6">
+    <ol class="relative mt-14 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-6">
       <!-- connecting line behind the step numbers -->
       <div class="absolute top-7 right-[16.66%] left-[16.66%] hidden border-t-2 border-dashed border-slate-300 md:block" aria-hidden="true" />
       <li v-for="step in steps" :key="step.n" class="relative text-center">
@@ -548,7 +548,7 @@ const steps = [
       <p v-else-if="campaignsError" class="mt-8 text-sm font-semibold text-accent-600">
         The calendar is unavailable: {{ campaignsError }}
       </p>
-      <div v-else class="mt-10 grid gap-6 lg:grid-cols-[2fr_3fr]">
+      <div v-else class="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[2fr_3fr]">
         <!-- Happening now -->
         <div class="flex flex-col rounded-2xl bg-brand-950 p-6 text-white sm:p-7">
           <p class="flex items-center gap-2 text-xs font-bold tracking-[0.25em] text-brand-200 uppercase">
@@ -601,7 +601,7 @@ const steps = [
   <!-- ==================== CONTEST ==================== -->
   <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6">
     <div v-if="contest" class="overflow-hidden rounded-3xl bg-gradient-to-br from-accent-600 to-accent-700 text-white shadow-xl shadow-accent-500/20">
-      <div class="grid gap-8 p-8 sm:p-12 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+      <div class="grid grid-cols-1 gap-8 p-8 sm:p-12 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
           <p class="text-xs font-bold tracking-[0.3em] text-white/80 uppercase">Live upsell contest</p>
           <h2 class="font-display mt-3 text-3xl font-extrabold sm:text-4xl">{{ contest.title }}</h2>
@@ -610,7 +610,7 @@ const steps = [
             {{ fmtDate(contest.startDate) }} – {{ fmtDate(contest.endDate) }}
             <span v-if="contestDays"> · {{ contestDays.left }} day{{ contestDays.left === 1 ? '' : 's' }} left</span>
           </p>
-          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="rounded-xl bg-white/10 p-4">
               <p class="text-[11px] font-bold tracking-widest text-white/70 uppercase">Team prize</p>
               <p class="mt-1 font-semibold">{{ contest.teamPrize }}</p>
@@ -647,7 +647,7 @@ const steps = [
       </div>
     </div>
 
-    <div v-else class="grid gap-6 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-12 lg:grid-cols-2 lg:items-center">
+    <div v-else class="grid grid-cols-1 gap-6 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-12 lg:grid-cols-2 lg:items-center">
       <div>
         <p class="text-xs font-bold tracking-[0.3em] text-brand-500 uppercase">Upsell contest</p>
         <h2 class="font-display mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">
@@ -680,7 +680,7 @@ const steps = [
       }"
     />
     <div class="absolute -top-24 left-1/4 h-80 w-80 rounded-full bg-accent-500/20 blur-3xl" />
-    <div class="relative mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center">
+    <div class="relative mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center">
       <div>
         <h2 class="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
           Let's sell <span class="text-gold-400">more pizza.</span>
@@ -697,7 +697,7 @@ const steps = [
           </RouterLink>
         </div>
       </div>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
         <a href="tel:5148266217" class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 hover:bg-white/10">
           <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-500">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>

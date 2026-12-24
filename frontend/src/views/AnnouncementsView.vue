@@ -141,7 +141,7 @@ onMounted(loadAnnouncements)
     </div>
   </PageHeader>
 
-  <main class="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+  <main class="mx-auto grid grid-cols-1 max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
     <section aria-labelledby="feed-heading" class="min-w-0">
       <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>

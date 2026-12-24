@@ -911,7 +911,7 @@ const confirmBtn = (key: string) =>
       <!-- Add person -->
       <form
         v-if="showAddUser && canManage"
-        class="grid gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-6"
+        class="grid grid-cols-1 gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-6"
         @submit.prevent="createUser"
       >
         <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-6">New account</h3>
@@ -994,7 +994,7 @@ const confirmBtn = (key: string) =>
 
         <form
           v-if="editingUserId === u.id && canEditUser(u)"
-          class="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2"
+          class="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2"
           @submit.prevent="saveUser(u)"
         >
           <input v-model="editUser.name" :class="input" placeholder="Full name" required />
@@ -1086,7 +1086,7 @@ const confirmBtn = (key: string) =>
 
       <form
         v-if="showAddStore"
-        class="grid gap-3 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-3"
+        class="grid grid-cols-1 gap-3 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-3"
         @submit.prevent="createStore"
       >
         <input
@@ -1122,7 +1122,7 @@ const confirmBtn = (key: string) =>
       <p v-if="!filteredStores.length" class="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
         {{ sortedStores.length ? 'No stores match your search.' : 'No stores have been added yet.' }}
       </p>
-      <div v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         <article
           v-for="store in filteredStores"
           :key="store.id"
@@ -1143,7 +1143,7 @@ const confirmBtn = (key: string) =>
           </div>
           <form
             v-if="editingStoreId === store.id"
-            class="mt-4 grid gap-3 border-t border-slate-100 pt-4"
+            class="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4"
             @submit.prevent="saveStore(store)"
           >
             <input v-model="editStore.name" :class="input" placeholder="Store name / city" required />
@@ -1258,7 +1258,7 @@ const confirmBtn = (key: string) =>
             {{ i }}
           </span>
         </div>
-        <p class="mt-3 grid gap-1 text-sm text-slate-600 sm:grid-cols-3">
+        <p class="mt-3 grid grid-cols-1 gap-1 text-sm text-slate-600 sm:grid-cols-3">
           <span><b>Contact:</b> {{ r.contact || '—' }}</span>
           <span><b>Needed by:</b> {{ fmtDate(r.neededBy) }}</span>
           <span v-if="r.notes" class="sm:col-span-3"><b>Notes:</b> {{ r.notes }}</span>
@@ -1296,7 +1296,7 @@ const confirmBtn = (key: string) =>
 
       <form
         v-if="showCampaignForm"
-        class="grid gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-2"
+        class="grid grid-cols-1 gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-2"
         @submit.prevent="saveCampaign"
       >
         <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-2">
@@ -1368,7 +1368,7 @@ const confirmBtn = (key: string) =>
 
       <form
         v-if="showMaterialForm"
-        class="grid gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-2"
+        class="grid grid-cols-1 gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-2"
         @submit.prevent="saveMaterial"
       >
         <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-2">
@@ -1461,7 +1461,7 @@ const confirmBtn = (key: string) =>
 
       <form
         v-if="showContestForm"
-        class="grid gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-2"
+        class="grid grid-cols-1 gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-2"
         @submit.prevent="saveContestEvent"
       >
         <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-2">
@@ -1514,7 +1514,7 @@ const confirmBtn = (key: string) =>
 
       <form
         v-if="showEntryForm && contest?.isActive"
-        class="grid gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-6"
+        class="grid grid-cols-1 gap-4 rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 sm:grid-cols-6"
         @submit.prevent="saveEntry"
       >
         <h3 class="font-display text-lg font-bold text-slate-900 sm:col-span-6">

@@ -239,7 +239,7 @@ const scoreMeta = (score: number) =>
     </PageHeader>
 
     <main class="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6">
-      <section class="grid gap-4 sm:grid-cols-3">
+      <section class="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p class="text-xs font-bold tracking-wider text-slate-500 uppercase">Total visits</p>
           <p class="font-display mt-2 text-3xl font-extrabold text-brand-800">{{ visits.length }}</p>
@@ -417,7 +417,7 @@ const scoreMeta = (score: number) =>
                           </span>
                         </summary>
 
-                        <div class="grid gap-2 border-t border-slate-100 bg-white p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
+                        <div class="grid grid-cols-1 gap-2 border-t border-slate-100 bg-white p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
                           <div
                             v-for="answer in visit.answers"
                             :key="answer.criterionId"
